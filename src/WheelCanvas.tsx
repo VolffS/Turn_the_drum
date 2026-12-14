@@ -74,7 +74,7 @@ function draw(canvas: HTMLCanvasElement, sectors: Sector[], settled: number) {
 
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  for (const [i, {film,start,end}] of sectors.entries()) {
+  for (const [i, {film,start,end,number}] of sectors.entries()) {
     const span = end - start
     const prev = sectors[(i + sectors.length - 1) % sectors.length]
     const line = Math.min(1.6, 55 * span, 55 * (prev.end - prev.start))
@@ -99,7 +99,7 @@ function draw(canvas: HTMLCanvasElement, sectors: Sector[], settled: number) {
     ctx.fillStyle = textColor(film.color)
     ctx.font = '800 ' + font + 'px "Manrope Variable", sans-serif'
     const width = wide ? Math.min(320, 314*Math.tan(Math.min(span,Math.PI)/2)) : 188
-    ctx.fillText(compact ? String(i+1) : fit(ctx,film.title,width),0,0)
+    ctx.fillText(compact ? String(number) : fit(ctx,film.title,width),0,0)
     ctx.restore()
   }
 }
@@ -125,7 +125,7 @@ export default function WheelCanvas({ sectors, canvasRef, settled, running }: {
     }
   }, [sectors, canvasRef, settled])
 
-  return <canvas ref={canvasRef} style={{pointerEvents: running ? "none" : "auto"}} role="img" aria-label={'Колесо фильмов. Участников: ' + sectors.length}
+  return <canvas ref={canvasRef} style={{pointerEvents: running ? "none" : "auto"}} role="img" aria-label={'Колесо фильмов. Секторов: ' + sectors.length}
     onPointerMove={event => {
       const canvas = event.currentTarget
       const box = canvas.parentElement!.getBoundingClientRect()

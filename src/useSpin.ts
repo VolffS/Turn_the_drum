@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFilms } from './films'
-import { choose, destination, layout, seconds, travel, underPointer, type Sector } from './spin'
+import { choose, destination, layout, randomInteger, travel, underPointer, type Sector } from './spin'
+import { useSpinSettings } from './spinSettings'
 
 export function useSpin() {
   const { films, weighted } = useFilms()
-  const sectors = useMemo(() => layout(films, weighted), [films, weighted])
+  const options = useSpinSettings()
+  const { settings } = options
+  const [duration, setDuration] = useState(0)
+  const sectors = useMemo(() => layout(films, weighted, settings.split), [films, weighted, settings.split])
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const frame = useRef<number | null>(null)
   const [settled, setSettled] = useState(0)
@@ -18,16 +22,19 @@ export function useSpin() {
 
   function start(exclude = false) {
     const canvas = canvasRef.current
-    if (!canvas || frame.current !== null || running || !sectors.length) return
+    if (!canvas || frame.current !== null || running || !sectors.length || options.error) return
     if (exclude && winner && sectors.length > 1) {
       useFilms.getState().update({ ...winner.film, enabled: false })
     }
     const state = useFilms.getState()
-    const snapshot = exclude ? layout(state.films, state.weighted) : sectors
+    const snapshot = exclude ? layout(state.films, state.weighted, settings.split) : sectors
     const selected = choose(state.films, state.weighted)
-    const result = snapshot.find(s => s.film.id === selected?.id)
+    const copies = snapshot.filter(s => s.film.id === selected?.id)
+    const result = copies[randomInteger(0, copies.length - 1)]
     if (!result) return
-    const { target, distance } = destination(result, settled)
+    const seconds = settings.random ? randomInteger(Number(settings.min), Number(settings.max)) : Number(settings.fixed)
+    setDuration(seconds)
+    const { target, distance } = destination(result, settled, seconds)
     const rotate = (angle: number) => { canvas.style.transform = 'rotate(' + angle + 'rad)' }
     function finish(winning: Sector) {
       frame.current = null
@@ -61,7 +68,17 @@ export function useSpin() {
     frame.current = requestAnimationFrame(tick)
   }
 
-  return { canvasRef, sectors, running, settled, start, winner,
+  function split(value: number) {
+    if (running || value === settings.split) return
+    options.change({ split: value })
+    const updated = winner && layout(films, weighted, value).find(s => s.film.id === winner.film.id)
+    const angle = updated ? -Math.PI / 2 - (updated.start + updated.end) / 2 : 0
+    if (canvasRef.current) canvasRef.current.style.transform = 'rotate(' + angle + 'rad)'
+    setSettled(angle)
+    setWinner(updated)
+  }
+
+  return { canvasRef, sectors, running, settled, start, winner, options, duration, split,
     pointed: current ?? winner ?? underPointer(sectors, settled) }
 }
 

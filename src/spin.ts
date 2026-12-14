@@ -3,23 +3,33 @@ import { distribution, type Film } from './films'
 export const turn = Math.PI * 2
 
 
-export function layout(films: Film[], weighted: boolean) {
+export function layout(films: Film[], weighted: boolean, split: number) {
   const { active, probability, chance } = distribution(films, weighted)
   if (!active.length) return []
+  const largest = active.reduce((max, film) => Math.max(max, probability(film)), 0)
+  // Разносим копии по кругу, сохраняя исходный номер и суммарный угол фильма.
+  const parts = active.flatMap((film, index) => {
+    const p = probability(film)
+    const count = active.length === 1 ? 1 : 1 + Math.round(split * p / largest)
+    const label = chance(film)
+    return Array.from({ length: count }, (_, part) => ({
+      film, number: index + 1, chance: label, fraction: p / count,
+      order: (part + index / active.length) / count,
+    }))
+  }).sort((a,b) => a.order - b.order)
   // В исходном положении середина первого сектора находится под указателем.
-  const origin = -Math.PI / 2 - probability(active[0]) * Math.PI
+  const origin = -Math.PI / 2 - parts[0].fraction * Math.PI
   let end = origin
-  return active.map((film, index) => {
+  return parts.map(({ film, number, chance, fraction }, index) => {
     const start = end
-    end = index === active.length - 1 ? origin + turn :
-      Math.min(origin + turn, start + probability(film) * turn)
-    return { film, start, end, chance: chance(film) }
+    end = index === parts.length - 1 ? origin + turn :
+      Math.min(origin + turn, start + fraction * turn)
+    return { film, number, start, end, chance }
   })
 }
 
 export type Sector = ReturnType<typeof layout>[number]
 
-export const seconds = 20
 const pointer = -Math.PI / 2
 const wrap = (angle: number) => ((angle % turn) + turn) % turn
 
@@ -44,13 +54,24 @@ export function underPointer(sectors: Sector[], rotation: number) {
   if (!sectors.length) return undefined
   const origin = sectors[0].start
   const angle = origin + wrap(pointer - rotation - origin)
-  return sectors.find(s => angle < s.end) ?? sectors[0]
+  let low = 0, high = sectors.length
+  while (low < high) {
+    const mid = (low + high) >>> 1
+    if (angle < sectors[mid].end) high = mid
+    else low = mid + 1
+  }
+  return sectors[low] ?? sectors[0]
 }
 
-export function destination(sector: Sector, from: number) {
+export function randomInteger(min: number, max: number) {
+  return min + Math.floor(randomUnit() * (max - min + 1))
+}
+
+export function destination(sector: Sector, from: number, seconds: number) {
   const inside = sector.start + (sector.end - sector.start) * (0.25 + 0.5 * randomUnit())
   const target = wrap(pointer - inside)
-  return { target, distance: 18 * turn + wrap(target - from) }
+  const laps = Math.max(2, Math.round(seconds * 0.9))
+  return { target, distance: laps * turn + wrap(target - from) }
 }
 
 // Интеграл скорости: плавный разгон, постоянный ход, длинное торможение.

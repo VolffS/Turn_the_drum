@@ -4,7 +4,7 @@ import { Button, Tooltip } from '@mantine/core'
 import {
   IconList, IconChartBar, IconSettings, IconMovie,
   IconPlayerPlayFilled, IconClock, IconVolume, IconChevronDown, IconChevronUp,
-  IconWheel, IconPhoto, IconSparkles, IconDice5
+  IconWheel, IconPhoto, IconSparkles, IconDice5, IconChevronRight
 } from '@tabler/icons-react'
 import s from './App.module.css'
 
@@ -13,7 +13,6 @@ import { distribution, useFilms } from './films'
 
 import WheelCanvas from './WheelCanvas'
 import { useSpin, type Spin } from './useSpin'
-import { seconds } from './spin'
 
 const useUI = create(() => ({ wheel: false, folded: false, symbol: 0 }))
 const symbols = [IconMovie, IconSparkles, IconDice5, IconPhoto]
@@ -78,9 +77,52 @@ function Wheel({ spin }: { spin: Spin }) {
   </section>
 }
 
+function Timing({ spin }: { spin: Spin }) {
+  const { settings, change, error } = spin.options
+  const { random, fixed } = settings
+  function field(key: 'fixed' | 'min' | 'max', label: string) {
+    return <label>{label}
+      <input type="number" min={1} max={120} step={1} value={settings[key]}
+        aria-invalid={!!error} aria-describedby={error ? 'timing-error' : undefined}
+        onChange={event => change({ [key]: event.target.value })}/>
+      с
+    </label>
+  }
+  return <fieldset className={s.timing} disabled={spin.running} aria-label="Длительность">
+    <div className={s.choices}>
+      <button aria-pressed={!random} onClick={() => change({random:false})}>Фиксированная</button>
+      <button aria-pressed={random} onClick={() => change({random:true})}>Случайная</button>
+    </div>
+    <div className={s.fields}>
+      {random ? <>{field('min','От')}{field('max','До')}</> : field('fixed','Время')}
+    </div>
+    {!random && <div className={s.choices}>
+      {[5,10,15,30,60].map(n => <button key={n} aria-pressed={Number(fixed) === n}
+        onClick={() => change({fixed:String(n)})}>{n} с</button>)}
+    </div>}
+  </fieldset>
+}
+
+function Section({ title, icon, value, children }: React.PropsWithChildren<{
+  title: string; icon: React.ReactNode; value?: string
+}>) {
+  return <details className={s.section}>
+    <summary>
+      {icon}{title}
+      {value && <span>{value}</span>}
+      <IconChevronRight className={s.chevron} size={18} aria-hidden/>
+    </summary>
+    <div>{children}</div>
+  </details>
+}
+
 function Controls({ spin }: { spin: Spin }) {
   const active = useUI(state=>state.symbol)
+  const CenterIcon = symbols[active]
   const { running, winner, sectors, start } = spin
+  const { settings, error, warning } = spin.options
+  const duration = running ? spin.duration : settings.random
+    ? settings.min + '–' + settings.max : settings.fixed
   return <aside className={s.controls}>
     <div className={s.heading}>Управление<IconVolume size={20}/></div>
     <div role="status" aria-atomic="true">
@@ -89,22 +131,37 @@ function Controls({ spin }: { spin: Spin }) {
         <strong>{winner.film.title}</strong>
       </div>}
     </div>
-    <Button fullWidth className={s.primary} size="lg" disabled={running || !sectors.length}
+    <Button fullWidth className={s.primary} size="lg" disabled={running || !sectors.length || !!spin.options.error}
       onClick={() => start()} leftSection={<IconPlayerPlayFilled size={18}/>}>
       {running ? 'Вращение…' : sectors.length === 1 ? 'Показать результат' : winner ? 'Крутить ещё раз' : 'Крутить'}
     </Button>
-    {winner && sectors.length > 1 && <button className={s.edit} onClick={() => start(true)}>
+    {winner && sectors.length > 1 && <button className={s.edit} disabled={!!spin.options.error} onClick={() => start(true)}>
       Исключить и повторить
     </button>}
-    <div className={s.duration}><IconClock size={18}/>Длительность <b>{seconds} с</b></div>
-    <div className={s.label}>Режим</div>
+    <div className={s.sections}>
+    <Section title="Длительность" icon={<IconClock size={18} aria-hidden/>}
+      value={error ? 'Ошибка' : duration + ' с'}>
+      <Timing spin={spin}/>
+    </Section>
+    {error && <div id="timing-error" role="alert">{error}</div>}
+    {warning && <div role="alert">{warning}</div>}
+    <Section title="Режим" icon={<IconWheel size={18} aria-hidden/>} value="Обычный">
     <div className={s.modes}><b>Обычный</b><span>Выбывание</span><span>Турнир</span></div>
-    <div className={s.label}>Разделение секторов <span>Выкл.</span></div>
-    <div className={s.track}/>
-    <div className={s.label}>В центре колеса</div>
+    <label className={s.label} htmlFor="split">Разделение секторов
+      <span>{spin.options.settings.split ? 'до ×' + (spin.options.settings.split + 1) : 'Выкл.'}</span>
+    </label>
+    <input id="split" className={s.track} type="range" min={0} max={9} step={1}
+      disabled={running || sectors.length < 2} value={spin.options.settings.split}
+      aria-valuetext={spin.options.settings.split ? 'До ' + (spin.options.settings.split + 1) + ' частей' : 'Выключено'}
+      onChange={e => spin.split(Number(e.target.value))}/>
+    <small>Секторов · {sectors.length}</small>
+    </Section>
+    <Section title="Центр колеса" icon={<CenterIcon size={18} aria-hidden/>}>
     <div className={s.symbols}>{symbols.map((Icon,i)=>
       <button key={i} aria-label={['Кино','Искры','Кубик','Пейзаж'][i]} aria-pressed={active===i}
         onClick={()=>useUI.setState({symbol:i})}><Icon size={23}/></button>)}</div>
+    </Section>
+    </div>
   </aside>
 }
 

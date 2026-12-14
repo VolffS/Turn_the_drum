@@ -59,7 +59,7 @@
   .rail > * {flex-shrink:0}
 }
 .app main { padding:0 clamp(18px,2.1vw,48px) 20px; min-width:0 }
-.app header,.heading,.row,.duration,.label,.symbols,.tools {display:flex;align-items:center;gap:12px}
+.app header,.heading,.row,.label,.symbols,.tools {display:flex;align-items:center;gap:12px}
 .app header {height:84px;border-bottom:1px solid var(--line)}
 .app h1 {font-size:28px;letter-spacing:-.8px;margin:0;font-weight:800}
 .app small { color:var(--muted); font-size:13px }
@@ -102,7 +102,7 @@
 .heading>svg {margin-left:auto;color:var(--muted)}
 .row { background:#20232b; padding:0 15px; border-radius:9px; height:51px; margin-bottom:8px; font-weight:700 }
 .row i {width:10px;height:10px;border-radius:50%;flex:none}
-.row>span,.label span,.duration b {margin-left:auto}
+.row>span,.label span {margin-left:auto}
 .row>span,.row svg,.label span {color:var(--muted);font-size:13px}
 .row b {min-width:49px;text-align:right;font-size:13px}
 .app .edit {width:100%;margin-top:16px;height:42px;border-color:#323847;color:var(--blue)}
@@ -122,14 +122,34 @@
 .result strong {font-size:20px;line-height:1.35;overflow-wrap:anywhere}
 .controls .edit {height:auto;min-height:42px;padding:6px 10px}
 .app .edit:disabled {opacity:.55}
-.duration {margin-top:14px;padding:12px;background:#1c2028;border:1px solid #303644;border-radius:9px}
-.duration svg {color:var(--muted)}
-.label {margin:25px 0 12px}
+.timing {margin:0;padding:0;min-width:0;border:0}
+.sections {margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.sections [role=alert] {color:#ff9daf;font-size:13px}
+.section {border:1px solid var(--line);border-radius:10px;background:#191c23}
+.section summary {display:flex;align-items:center;gap:9px;padding:12px 10px;list-style:none;cursor:pointer;border-radius:9px;font-weight:700}
+.section summary::-webkit-details-marker {display:none}
+.section summary:hover {background:#232935}
+.section summary:focus-visible {outline:2px solid var(--blue);outline-offset:2px}
+.section summary svg {color:var(--muted);flex:none}
+.section summary span {margin-left:auto;color:var(--blue);font-size:13px}
+.section summary:not(:has(span)) .chevron {margin-left:auto}
+.section[open] .chevron {transform:rotate(90deg)}
+.section>div {padding:4px 9px 12px}
+.section .symbols {gap:6px}
+.choices,.fields,.fields label {display:flex;align-items:center;gap:6px}
+.timing .choices button {flex:1;background:#20242c;padding:7px 2px;font-size:13px;border-radius:7px}
+.timing .choices button[aria-pressed=true] {color:#b7daff;background:#1b3659;border-color:#3768a0}
+.fields {margin:10px 0;gap:12px}
+.fields label {flex:1;min-width:0;color:#b9c3d5}
+.fields input {width:100%;min-width:0;border:1px solid #394258;background:#1b1e26;color:white;border-radius:7px;padding:7px 5px;text-align:center;font:inherit}
+.fields input[aria-invalid=true] {border-color:#ff9daf}
+.fields input:focus-visible,.track:focus-visible {outline:2px solid var(--blue);outline-offset:2px}
+.label {margin:16px 0 10px}
 .modes {display:grid;grid-template-columns:repeat(3,1fr);background:#1d212a;color:var(--muted);padding:4px;border-radius:10px;font-size:12px;text-align:center}
 .modes>* {padding:9px 2px}
 .modes b {background:#303e56;color:#acd0ff;border-radius:7px}
-.track {background:#343a47;height:5px;border-radius:5px;margin:20px 6px 32px}
-.track:before {content:'';display:block;width:15px;height:15px;background:#589fff;border-radius:50%;transform:translate(-5px,-5px)}
+.track {display:block;width:100%;margin:0 0 6px;accent-color:#589fff;cursor:pointer}
+.track:disabled {cursor:default;opacity:.5}
 .symbols button {flex:1;background:#20242c;height:49px}
 .library {max-width:1160px;margin:36px auto}
 .tools {align-items:flex-start;gap:24px}
