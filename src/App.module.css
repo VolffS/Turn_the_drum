@@ -66,8 +66,8 @@
 .heading button {width:34px;height:34px;background:#20242d}
 .row { background:#20232b; padding:0 15px; border-radius:9px; height:51px; margin-bottom:8px; font-weight:700 }
 .row i {width:10px;height:10px;border-radius:50%;flex:none}
-.row span,.label span,.duration b {margin-left:auto}
-.row span,.row svg,.label span {color:var(--muted);font-size:13px}
+.row>span,.label span,.duration b {margin-left:auto}
+.row>span,.row svg,.label span {color:var(--muted);font-size:13px}
 .row b {min-width:49px;text-align:right;font-size:13px}
 .app .edit {width:100%;margin-top:16px;height:42px;border-color:#323847;color:var(--blue)}
 .stage {display:flex;flex-direction:column;align-items:center;gap:20px;min-width:0;align-self:center}
@@ -96,11 +96,20 @@
 .app .primary {background:#2865cb;color:white;font-weight:750}
 .app .primary:enabled:hover {background:#3374dd}
 .app .batch {height:42px;border-color:#38485d;color:var(--blue);padding:0 14px}
-.summary {margin:24px 0 14px;color:var(--muted);font-size:14px}
+.summary {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:24px 0 14px;color:var(--muted);font-size:14px}
+.summary label,.toggle label,.toggle input {cursor:pointer}
+.rule {font-size:13px;color:var(--muted);margin:-8px 0 12px}
+.row .chance {width:82px;flex:none;color:#b9d8ff;font-variant-numeric:tabular-nums}
+.row[data-off=true] .title,.row[data-off=true] .chance {color:var(--muted)}
+.row[data-off=true] i {opacity:.45}
+.pencil {width:36px;height:36px;flex:none}
+.pencil:hover svg {color:var(--blue)}
+.weight {max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .weight {max-width:48px}
 .rows,.participantRows {margin:0;padding:0;list-style:none;overflow:auto;max-height:max(230px,calc(100dvh - 260px));scrollbar-color:#454d61 transparent}
 .participantRows {max-height:max(180px,calc(100dvh - 275px))}
 .title {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row span,.remove {flex-shrink:0}
+.row>span,.remove,.toggle {flex-shrink:0}
 .remove {width:36px;height:36px}
 .app .remove:enabled:hover {background:#482a35}
 .remove:hover svg {color:#ff93a3}
@@ -134,5 +143,14 @@
   .tools form>div {grid-column:1/-1}
   .app .batch,.app .primary {padding:0 9px;font-size:14px}
   .rows {max-height:max(240px,calc(100dvh - 405px))}
-  .library .row {gap:10px;padding:0 12px;font-size:14px}
+  .library .row {
+    display:grid;grid-template-columns:24px 12px minmax(0,1fr) 78px 36px 36px;
+    gap:4px 6px;padding:10px;height:auto;font-size:14px;
+  }
+  .library .title {grid-column:3/-1}
+  .library .weight {grid-column:1/4;margin-left:0;max-width:100%}
+  .library .chance {width:auto;text-align:left;grid-column:4;grid-row:2}
+  .library .toggle {grid-column:4;grid-row:3}
+  .library .pencil {grid-column:5;grid-row:3}
+  .library .remove {grid-column:6;grid-row:3}
 }

@@ -9,7 +9,7 @@ import {
 import s from './App.module.css'
 
 import FilmList from './FilmList'
-import { useFilms } from './films'
+import { distribution, useFilms } from './films'
 
 const examples = [
   ['Интерстеллар', '#477de4'], ['Дюна', '#8561d5'],
@@ -34,21 +34,24 @@ function Navigation() {
 }
 
 function Participants() {
-  const films = useFilms(state => state.films)
-  const chance = films.length ? (100 / films.length).toLocaleString('ru', { maximumSignificantDigits: 3 }) + '%' : ''
+  const { films, weighted } = useFilms()
+  const { active, chance } = distribution(films, weighted)
   const folded = useUI(state => state.folded)
   return <aside className={s.list}>
-    <div className={s.heading}>{!folded && <>Участники <small>{films.length}</small></>}
+    <div className={s.heading}>{!folded && <>Участники <small>{active.length}</small></>}
       <button onClick={()=>useUI.setState({folded:!folded})} aria-expanded={!folded} aria-controls="participants"
         aria-label={folded?'Показать участников':'Свернуть участников'}>
         {folded?<IconChevronRight size={19}/>:<IconChevronLeft size={19}/>}
       </button>
     </div>
     <div id="participants" hidden={folded}>
-      <ol className={s.participantRows}>{films.map(({id,title,color,weight}) => <li key={id} className={s.row}
-        style={{background:'linear-gradient(95deg,#20232b 55%,'+color+'38)'}}>
-        <i style={{background:color}}/><div className={s.title} title={title}>{title}</div><span>{weight}</span><b>{chance}</b>
-      </li>)}</ol>{!films.length && <small>Добавьте фильмы в список</small>}
+      {active.length > 0 && <p className={s.rule}>{weighted ? 'С учётом весов' : 'Равные шансы'}</p>}
+      <ol className={s.participantRows}>{active.map(film => <li key={film.id} className={s.row}
+        style={{background:'linear-gradient(95deg,#20232b 55%,'+film.color+'38)'}}>
+        <i style={{background:film.color}}/><div className={s.title} title={film.title}>{film.title}</div>
+        <span className={s.weight} title={'Вес · '+film.weight}>{String(film.weight).replace('.', ',')}</span>
+        <b>{chance(film)}</b>
+      </li>)}</ol>{!active.length && <small>{films.length ? 'Все фильмы временно исключены' : 'Добавьте фильмы в список'}</small>}
       <button className={s.edit} onClick={()=>useUI.setState({wheel:false})}>
         <IconList size={18}/>К списку фильмов</button>
     </div>

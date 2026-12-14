@@ -1,11 +1,14 @@
 import React, { useRef, useState } from 'react'
-import { Button, Modal, Textarea, TextInput } from '@mantine/core'
-import { IconMovie, IconPlus, IconSearch, IconTrash, IconX, IconList } from '@tabler/icons-react'
-import { useFilms, parseTitles, searchKey } from './films'
+import { Button, Modal, Switch, Textarea, TextInput } from '@mantine/core'
+import { IconMovie, IconPlus, IconSearch, IconTrash, IconX, IconList, IconPencil } from '@tabler/icons-react'
+import { useFilms, parseTitles, searchKey, distribution, type Film } from './films'
+import FilmEditor from './FilmEditor'
 import s from './App.module.css'
 
 export default function FilmList() {
-  const { films, add, remove } = useFilms()
+  const { films, add, remove, update, weighted, setWeighted } = useFilms()
+  const [editing, setEditing] = useState<Film | null>(null)
+  const { active, chance } = distribution(films, weighted)
   const [title, setTitle] = useState('')
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
@@ -56,14 +59,31 @@ export default function FilmList() {
           setQuery(''); search.current?.focus()
         }}><IconX size={17}/></button>}/>
     </div>
-    <div className={s.summary} role="status">
-      {filter ? 'Найдено ' + visible.length + ' из ' + films.length : 'Всего фильмов · ' + films.length}
+    <div className={s.summary}>
+      <div role="status">
+        {filter ? 'Найдено ' + visible.length + ' из ' + films.length : 'Всего фильмов · ' + films.length}
+        {'　В колесе · ' + active.length}
+      </div>
+      <Switch label="Учитывать веса" checked={weighted} onChange={event => setWeighted(event.currentTarget.checked)}/>
     </div>
+    {editing && <FilmEditor film={editing} close={() => setEditing(null)}/>}
     {visible.length ? <ol ref={list} className={s.rows}>
-      {visible.map(({id,title,color,weight},i) => <li className={s.row} key={id}>
+      {visible.map((film,i) => {
+        const {id,title,color,weight,enabled} = film
+        return <li className={s.row} key={id} data-off={!enabled}>
         <small>{String(i+1).padStart(2,'0')}</small><i style={{background:color}}/>
         <div className={s.title} title={title}>{title}</div>
-        <span>Вес · {weight}</span>
+        <span className={s.weight} title={String(weight)}>Вес · {String(weight).replace('.', ',')}</span>
+        <b className={s.chance}>{enabled ? chance(film) : 'Вне игры'}</b>
+        <div className={s.toggle}>
+          <Switch checked={enabled} aria-label={'Участие фильма «'+title+'»'}
+            title={enabled ? 'Временно исключить' : 'Вернуть в колесо'}
+            onChange={() => update({...film, enabled: !enabled})}/>
+        </div>
+        <button className={s.pencil} title="Изменить название, вес и цвет"
+          aria-label={'Изменить фильм «'+title+'»'} onClick={() => setEditing(film)}>
+          <IconPencil size={19}/>
+        </button>
         <button className={s.remove} aria-label={'Удалить фильм «'+title+'»'} onClick={event => {
           const row = event.currentTarget.closest('li')
           const next = row?.nextElementSibling ?? row?.previousElementSibling
@@ -71,7 +91,7 @@ export default function FilmList() {
           const target = next?.querySelector('button') ?? (query ? search.current : input.current)
           target?.focus()
         }}><IconTrash size={19}/></button>
-      </li>)}
+      </li>})}
     </ol> : <div className={s.empty}>
       {filter ? <IconSearch size={38}/> : <IconMovie size={40}/>}
       <h2>{filter ? 'Ничего не найдено' : 'Список пока пуст'}</h2>
