@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react'
+import SoundSettings from './SoundSettings'
 import { ColorInput, Switch } from '@mantine/core'
 import { IconPalette, IconPlus, IconCheck, IconWheel, IconMovie, IconSparkles,
-  IconDice5, IconPhoto, IconBan, IconUpload, IconDownload, IconRefresh, IconX } from '@tabler/icons-react'
+  IconDice5, IconPhoto, IconBan, IconUpload, IconDownload, IconRefresh, IconX, IconMusic } from '@tabler/icons-react'
 import { defaults, parseAppearance, prepareImage, useAppearance } from './appearance'
 import s from './Appearance.module.css'
 
@@ -182,12 +183,14 @@ export default function SettingsPage() {
           <div><h3>Центр колеса</h3><CenterPicker/><small>PNG, JPEG, WebP или GIF до 10 МБ на файл</small></div>
         </div>
       </section>
+      <SoundSettings/>
     </div>
     <aside className={s.aside}>
       <nav aria-label="Разделы настроек">
         <small>НАСТРОЙКИ</small>
         <a href="#appearance"><IconPalette size={18}/>Внешний вид</a>
         <a href="#wheel-style"><IconWheel size={18}/>Колесо</a>
+        <a href="#sound"><IconMusic size={18}/>Звук</a>
       </nav>
       <Presets/>
       <button className={s.clear} onClick={() => {setDraft(undefined);change({...defaults, photo:theme.photo, image:theme.image})}}>

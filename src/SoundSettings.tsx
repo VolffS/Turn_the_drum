@@ -1,0 +1,100 @@
+import React, { useEffect, useRef } from 'react'
+import { Switch } from '@mantine/core'
+import { IconMusic, IconPlayerPlayFilled, IconPlayerStopFilled, IconTrash, IconUpload, IconChevronRight, IconCheck } from '@tabler/icons-react'
+import { changeSound, previewTrack, stopPreview, useSound } from './wheelAudio'
+import { addTracks, selectTrack, removeTrack, useTrack, type Channel } from './audioLibrary'
+import { useAppearance } from './appearance'
+import s from './Appearance.module.css'
+
+const labels = {
+  volume:'Общая громкость', music:'Музыка вращения',
+  mechanics:'Щелчки секторов (бета)', victory:'Сигнал победы',
+}
+
+function Volume({ channel }: { channel: keyof typeof labels }) {
+  const value = useSound(state => state[channel])
+  return <div className={s.volume}>
+    <input type="range" min={0} max={100} aria-label={labels[channel]} id={'sound-'+channel} value={value}
+      onChange={event => changeSound({[channel]:event.currentTarget.valueAsNumber})}/>
+    <output htmlFor={'sound-'+channel}>{value}%</output>
+  </div>
+}
+
+function Library({ channel }: { channel: Channel }) {
+  const state = useTrack()
+  const { files, selected } = state[channel]
+  const sound = useSound()
+  const input = useRef<HTMLInputElement>(null)
+  const fallback = channel === 'music' ? 'Без музыки' : 'Стандартный звук'
+  const name = files[selected]?.name ?? fallback
+  const silent = sound.muted || !sound.volume || !sound[channel]
+  function select(index: number) {
+    stopPreview()
+    selectTrack(channel,index)
+  }
+  return <details className={s.music} onToggle={event => {
+    if (!event.currentTarget.open && state.preview.startsWith(channel)) stopPreview()
+  }}>
+    <summary>
+      <span>{labels[channel]}<small title={name}>{name}</small></span>
+      <small>{files.length}/5</small>
+      <IconChevronRight size={18} aria-hidden/>
+    </summary>
+    <div className={s.audioBody}>
+      <div className={s.audioLevel}><label htmlFor={'sound-'+channel}>Громкость</label><Volume channel={channel}/></div>
+      {silent && <small>{sound.muted ? 'Звук выключен.' : 'Для прослушивания увеличьте громкость.'}</small>}
+      <button className={s.pick} disabled={state.busy} aria-pressed={selected === -1} onClick={() => select(-1)}>
+        <span>{fallback}</span>{selected === -1 && <IconCheck size={16}/>}
+      </button>
+      {files.map((file,i) => {
+        const playing = state.preview === channel+i
+        return <div className={s.audioFile} key={i}>
+          <button className={s.pick} title={file.name} disabled={state.busy} aria-pressed={selected === i} onClick={() => select(i)}>
+            <span>{file.name}</span>{selected === i && <IconCheck size={16}/>}
+          </button>
+          <button disabled={state.busy || (!playing && silent)} title={playing ? 'Остановить' : 'Прослушать'}
+            aria-label={(playing ? 'Остановить ' : 'Прослушать ')+file.name}
+            onClick={() => playing ? stopPreview() : previewTrack(channel,i)}>
+            {playing ? <IconPlayerStopFilled size={15}/> : <IconPlayerPlayFilled size={15}/>}
+          </button>
+          <button disabled={state.busy} aria-label={'Удалить '+file.name} title="Удалить"
+            onClick={() => { stopPreview(); removeTrack(channel,i) }}><IconTrash size={16}/></button>
+        </div>
+      })}
+      <input type="file" multiple hidden ref={input} accept=".mp3,.wav,.ogg,.m4a,.aac,.flac"
+        onChange={event => {
+          const additions = Array.from(event.target.files ?? [])
+          event.target.value = ''
+          stopPreview()
+          void addTracks(channel,additions)
+        }}/>
+      {files.length < 5 ? <button className={s.audioAdd} disabled={state.busy} onClick={() => input.current?.click()}>
+        <IconUpload size={17}/>Добавить аудио
+      </button> : <small>Чтобы добавить новый файл, удалите один из пяти.</small>}
+      <small>MP3, WAV, OGG, M4A, AAC или FLAC до 50 МБ на файл.
+        {channel === 'mechanics' && ' Для щелчка используются первые 180 мс записи.'}</small>
+    </div>
+  </details>
+}
+
+export default function SoundSettings() {
+  const muted = useSound(state => state.muted)
+  const warning = useTrack(state => state.warning)
+  const accent = useAppearance(state => state.theme.accent)
+  useEffect(() => () => stopPreview(), [])
+  return <>
+    <h2 id="sound"><IconMusic/>Звук</h2>
+    <section className={s.panel}>
+      <div className={s.row}>
+        <label htmlFor="mute">Выключить звук</label>
+        <Switch id="mute" color={accent} checked={muted}
+          onChange={event => changeSound({muted:event.currentTarget.checked})}/>
+      </div>
+      <div className={s.row}><label htmlFor="sound-volume">{labels.volume}</label><Volume channel="volume"/></div>
+      <Library channel="music"/>
+      <Library channel="mechanics"/>
+      <Library channel="victory"/>
+      {warning && <div className={s.row} role="alert">{warning}</div>}
+    </section>
+  </>
+}

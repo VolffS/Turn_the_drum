@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { Button, Tooltip } from '@mantine/core'
 import {
   IconList, IconChartBar, IconSettings,
-  IconPlayerPlayFilled, IconClock, IconVolume, IconChevronDown, IconChevronUp,
+  IconPlayerPlayFilled, IconClock, IconVolume, IconVolumeOff, IconChevronDown, IconChevronUp,
   IconWheel, IconChevronRight
 } from '@tabler/icons-react'
 import s from './App.module.css'
@@ -16,6 +16,8 @@ import { useSpin, type Spin } from './useSpin'
 
 import SettingsPage, { CenterPicker, CenterPreview, icons } from './SettingsPage'
 import { themeStyle, useAppearance } from './appearance'
+import { changeSound, enableAudio, useSound } from './wheelAudio'
+import { useTrack } from './audioLibrary'
 
 const useUI = create(() => ({ wheel: false, folded: false, settings: false, quickStart: false }))
 
@@ -24,6 +26,7 @@ function Navigation({ locked = false }: { locked?: boolean }) {
   return <nav className={s.rail} aria-label="Разделы">
     <button className={s.brand} disabled={locked} aria-label="Открыть и запустить рулетку"
       title="Открыть и запустить рулетку" onClick={() => {
+        enableAudio()
         useUI.setState({ wheel:true, settings:false, quickStart:true })
         window.scrollTo({ top:0, behavior:'instant' })
       }}><IconPlayerPlayFilled size={21}/></button>
@@ -63,23 +66,46 @@ const Participants = React.memo(function Participants({ locked }: { locked: bool
   </aside>
 })
 
+function Winner({ spin }: { spin: Spin }) {
+  const chances = useAppearance(state => state.theme.chances)
+  const { winner, sectors, options, start, confirm } = spin
+  if (!winner) return null
+  return <section className={s.winner} aria-label="Результат вращения">
+    <div role="status" aria-atomic="true">
+      <div className={s.caption}>Победитель{chances && ' · ' + winner.chance}</div>
+      <h2 title={winner.film.title}>{winner.film.title}</h2>
+    </div>
+    <div className={s.actions}>
+      <button onClick={confirm}>Подтвердить</button>
+      {sectors.length > 1 && <>
+        <button disabled={!!options.error} onClick={() => start()}>Ещё раз</button>
+        <button disabled={!!options.error} onClick={() => start(true)}>Исключить и повторить</button>
+      </>}
+    </div>
+  </section>
+}
+
 function Wheel({ spin }: { spin: Spin }) {
   const films = useFilms(state => state.films)
   const first = spin.pointed?.film
+  const showingResult = spin.winner && !spin.confirmed
   return <section className={s.stage}>
     <strong title={first?.title}>{first?.title ?? (films.length ? "Нет активных фильмов" : "Добавьте фильмы")}</strong>
     <div className={s.disc}>
       <div className={s.rotor}>
         <WheelCanvas canvasRef={spin.canvasRef} sectors={spin.sectors} running={spin.running} settled={spin.settled}/>
       </div>
+      {showingResult && <Winner spin={spin}/>}
       <svg viewBox="-320 -320 640 640" aria-hidden="true">
-        <circle r="61" fill="#121522" stroke="#fff" strokeWidth="3"/>
-        <circle r="52" fill="#202536" stroke="#424a60"/>
+        {!showingResult && <>
+          <circle r="61" fill="#121522" stroke="#fff" strokeWidth="3"/>
+          <circle r="52" fill="#202536" stroke="#424a60"/>
+        </>}
         <path d="M-19 -309 Q-22 -325 0 -325 Q22 -325 19 -309 L0 -266Z"
           fill="white" stroke="#161c2e" strokeWidth="3" strokeLinejoin="round"/>
         <circle cy="-308" r="6" fill="var(--accent)"/>
       </svg>
-      <div className={s.hub}><CenterPreview/></div>
+      {!showingResult && <div className={s.hub}><CenterPreview/></div>}
     </div>
   </section>
 }
@@ -124,6 +150,9 @@ function Section({ title, icon, value, children }: React.PropsWithChildren<{
 }
 
 function Controls({ spin }: { spin: Spin }) {
+  const muted = useSound(state => state.muted)
+  const audioWarning = useTrack(state => state.warning)
+  const muteLabel = muted ? 'Включить звук' : 'Выключить звук'
   const { center, chances } = useAppearance(state => state.theme)
   const CenterIcon = icons[center]
   const { running, winner, sectors, start } = spin
@@ -131,9 +160,14 @@ function Controls({ spin }: { spin: Spin }) {
   const duration = running ? spin.duration : settings.random
     ? settings.min + '–' + settings.max : settings.fixed
   return <aside className={s.controls}>
-    <div className={s.heading}>Управление<IconVolume size={20}/></div>
+    <div className={s.heading}>Управление
+      <button className={s.speaker} title={muteLabel} aria-label={muteLabel}
+        onClick={() => changeSound({muted:!muted})}>
+        {muted ? <IconVolumeOff size={20}/> : <IconVolume size={20}/>}
+      </button>
+    </div>
     <div role="status" aria-atomic="true">
-      {winner && <div className={s.result} style={{borderLeftColor:winner.film.color}}>
+      {winner && spin.confirmed && <div className={s.result} style={{borderLeftColor:winner.film.color}}>
         <small>Победитель{chances && ' · ' + winner.chance}</small>
         <strong>{winner.film.title}</strong>
       </div>}
@@ -142,10 +176,11 @@ function Controls({ spin }: { spin: Spin }) {
       onClick={() => start()} leftSection={<IconPlayerPlayFilled size={18}/>}>
       {running ? 'Вращение…' : sectors.length === 1 ? 'Показать результат' : winner ? 'Крутить ещё раз' : 'Крутить'}
     </Button>
-    {winner && sectors.length > 1 && <button className={s.edit} disabled={!!spin.options.error} onClick={() => start(true)}>
+    {winner && spin.confirmed && sectors.length > 1 && <button className={s.edit} disabled={!!spin.options.error} onClick={() => start(true)}>
       Исключить и повторить
     </button>}
     <div className={s.sections}>
+    {audioWarning && <div role="alert">{audioWarning}</div>}
     <Section title="Длительность" icon={<IconClock size={18} aria-hidden/>}
       value={error ? 'Ошибка' : duration + ' с'}>
       <Timing spin={spin}/>
@@ -216,5 +251,3 @@ export default function App() {
     {look.warning && <div className={s.notice} role="alert">{look.warning}</div>}
   </div>
 }
-
-

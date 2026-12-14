@@ -10,6 +10,27 @@
 .page h2 {margin:0 0 16px;font-size:19px;scroll-margin-top:16px}
 .page h2 svg,.aside a:hover {color:var(--blue)}
 .page h3 {margin:0 0 14px;font-size:15px}
+.music summary,.audioLevel,.audioFile,.volume {display:flex;align-items:center;gap:10px}
+.music summary {cursor:pointer;padding:12px 18px;list-style:none}
+.music summary::-webkit-details-marker {display:none}
+.music summary:hover {background:#212631}
+.music summary:focus-visible {outline:2px solid var(--blue);outline-offset:-3px}
+.music summary span {min-width:0;flex:1}
+.music summary span small,.pick span {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music summary span small {margin-top:3px;color:var(--blue)}
+.music summary>small {background:#292f39;padding:3px 8px;border-radius:6px}
+.music[open] summary svg {transform:rotate(90deg)}
+.audioBody {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:4px 18px 16px}
+.audioLevel {flex-wrap:wrap;justify-content:space-between;margin-bottom:4px}
+.music button {border:1px solid #414a59;padding:8px;min-height:36px;color:var(--blue)}
+.music .pick {flex:1;min-width:0;justify-content:space-between;color:inherit}
+.music .pick svg {flex:none}
+.audioFile {gap:6px}
+.audioFile button:last-child:hover {color:#ff979d}
+.audioBody .audioAdd {border-style:dashed}
+.volume {width:min(100%,300px);flex-wrap:nowrap}
+.volume input {min-width:0;flex:1;accent-color:var(--accent);cursor:pointer}
+.volume output {width:44px;text-align:right;font-variant-numeric:tabular-nums;color:var(--blue)}
 .panel,.presets {border:1px solid #343943;border-radius:12px;background:#1a1d24;overflow:hidden}
 .panel {margin-bottom:28px}
 .background,.presets,.center {padding:18px}

@@ -101,7 +101,7 @@
 .toggleList svg {margin-left:auto;color:var(--muted)}
 .toggleList[aria-expanded=true] {margin-bottom:14px}
 .heading {font-size:18px;font-weight:800;height:36px;margin-bottom:18px}
-.heading>svg {margin-left:auto;color:var(--muted)}
+.heading .speaker {margin-left:auto;width:36px;height:36px;color:var(--muted)}
 .row { background:#20232b; padding:0 15px; border-radius:9px; height:51px; margin-bottom:8px; font-weight:700 }
 .row i {width:10px;height:10px;border-radius:50%;flex:none}
 .row>span,.label span {margin-left:auto}
@@ -119,6 +119,48 @@
 .number {font-variant-numeric:tabular-nums;min-width:1.2em}
 .hub {position:absolute;inset:41%;display:grid;place-items:center;overflow:hidden;border-radius:50%;pointer-events:none}
 .hub img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.winner {
+  position:absolute;
+  inset:4.06%;
+  border-radius:50%;
+  background:radial-gradient(closest-side,#070a11fa 0%,#080b13dc 45%,#080b1399 75%,#080b1344);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  container-type:inline-size;
+  color:white;
+  text-shadow:0 2px 8px #000b;
+}
+.winner>div {width:82%}
+.caption {font-size:clamp(12px,2.4cqw,16px);font-weight:700;color:#e3e9f4}
+.winner h2 {
+  margin:1cqw 0 3cqw;
+  font-size:clamp(18px,6cqw,46px);
+  line-height:1.15;
+  overflow-wrap:anywhere;
+  max-height:3.45em;
+  overflow:auto;
+}
+.actions {display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(5px,1.4cqw,12px)}
+.actions button {
+  font-size:clamp(12px,2.2cqw,15px);
+  font-weight:800;
+  padding:clamp(7px,1.4cqw,12px) clamp(9px,2cqw,18px);
+  border-radius:7px;
+  background:#10141fea;
+  color:#ffda76;
+  border-color:#d6a53e;
+}
+.actions button:first-child {background:#238447;color:white;border-color:#37a25f}
+.actions button:last-child:not(:first-child) {color:#ff979d;border-color:#dc6c79}
+.app .actions button:enabled:hover {background:#303644;filter:brightness(1.16)}
+.app .actions button:first-child:enabled:hover {background:#238447}
+@media(prefers-reduced-motion:no-preference) {
+  .winner {animation:reveal .25s ease-out}
+  @keyframes reveal {from {opacity:0} to {opacity:1}}
+}
 .app[data-bg=stars] {background-image:linear-gradient(#11131865,#11131899),url("./stars.svg");background-size:auto,510px 360px}
 .notice {position:fixed;bottom:15px;right:15px;max-width:90vw;padding:12px;background:#502639;color:white;border-radius:8px;z-index:5}
 .controls,.list {padding-top:6px}
