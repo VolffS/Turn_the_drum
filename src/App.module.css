@@ -47,6 +47,17 @@
 }
 .rail button {width:46px;height:46px}
 .rail button:last-child {margin-top:auto}
+@media (width > 760px) {
+  .rail {
+    position:sticky;
+    top:0;
+    align-self:start;
+    box-sizing:border-box;
+    height:100dvh;
+    overflow-y:auto;
+  }
+  .rail > * {flex-shrink:0}
+}
 .app main { padding:0 clamp(18px,2.1vw,48px) 20px; min-width:0 }
 .app header,.heading,.row,.duration,.label,.symbols,.tools {display:flex;align-items:center;gap:12px}
 .app header {height:84px;border-bottom:1px solid var(--line)}
@@ -55,24 +66,50 @@
 .app header small,.heading small {padding:3px 9px;border-radius:7px;background:#242935}
 .workspace {
   display:grid;
-  grid-template-columns: minmax(245px,23%) minmax(0,1fr) minmax(270px,21%);
+  grid-template-columns:minmax(245px,23%) minmax(0,1fr) minmax(270px,21%);
+  align-items:start;
   gap:1.6vw;
   padding-top:24px;
   font-size:14px;
 }
-.workspace[data-folded=true] {grid-template-columns:36px minmax(0,1fr) minmax(270px,21%)}
+.sidebar {display:contents}
+.workspace .list {grid-area:1/1;min-width:0}
+.workspace .stage {grid-area:1/2}
+.workspace .controls {grid-area:1/3;min-width:0}
+@media(min-width:1101px){
+  .workspace:has(.toggleList[aria-expanded=false]) {
+    position:relative;
+    grid-template-columns:minmax(0,1fr) minmax(270px,21%);
+  }
+  .workspace:has(.toggleList[aria-expanded=false]) .stage {grid-area:1/1}
+  .workspace:has(.toggleList[aria-expanded=false]) .stage strong {
+    max-width:calc(100% - 400px);
+  }
+  .workspace:has(.toggleList[aria-expanded=false]) .controls {grid-area:1/2}
+  .workspace .list:has(.toggleList[aria-expanded=false]) {
+    position:absolute;
+    grid-area:auto;
+    top:24px;
+    left:0;
+    z-index:1;
+  }
+}
+.app .toggleList {width:100%;justify-content:flex-start;font-size:18px;font-weight:800;color:inherit;padding:8px 6px}
+.toggleList small {padding:3px 9px;border-radius:7px;background:#242935}
+.toggleList svg {margin-left:auto;color:var(--muted)}
+.toggleList[aria-expanded=true] {margin-bottom:14px}
 .heading {font-size:18px;font-weight:800;height:36px;margin-bottom:18px}
-.heading button,.heading>svg {margin-left:auto;color:var(--muted)}
-.heading button {width:34px;height:34px;background:#20242d}
+.heading>svg {margin-left:auto;color:var(--muted)}
 .row { background:#20232b; padding:0 15px; border-radius:9px; height:51px; margin-bottom:8px; font-weight:700 }
 .row i {width:10px;height:10px;border-radius:50%;flex:none}
 .row>span,.label span,.duration b {margin-left:auto}
 .row>span,.row svg,.label span {color:var(--muted);font-size:13px}
 .row b {min-width:49px;text-align:right;font-size:13px}
 .app .edit {width:100%;margin-top:16px;height:42px;border-color:#323847;color:var(--blue)}
-.stage {display:flex;flex-direction:column;align-items:center;gap:20px;min-width:0;align-self:center}
+.stage {display:flex;flex-direction:column;align-items:center;gap:20px;min-width:0;position:sticky;top:16px}
 .stage strong {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(22px,1.9vw,34px);letter-spacing:-.6px}
 .disc {width:min(100%,max(350px,calc(100dvh - 200px)));position:relative;filter:drop-shadow(0 14px 20px #0004)}
+.rotor {overflow:clip;border-radius:50%}
 .disc canvas {display:block;width:100%;height:auto;aspect-ratio:1}
 .disc>svg {position:absolute;pointer-events:none}
 .disc>svg:first-of-type {inset:0;width:100%;overflow:visible}
@@ -80,7 +117,11 @@
 .number {font-variant-numeric:tabular-nums;min-width:1.2em}
 .disc>svg:last-child {position:absolute;left:45.5%;top:45.5%}
 .controls,.list {padding-top:6px}
-.app button:global(.mantine-Button-root):disabled {background:#3279ea;color:white;opacity:1;font-weight:800}
+.app button:global(.mantine-Button-root):disabled {background:#243953;color:#adc5e6;opacity:1;font-weight:800}
+.result {display:grid;gap:4px;padding:13px 16px;margin-bottom:14px;background:#1d2634;border-radius:8px;border-left:4px solid}
+.result strong {font-size:20px;line-height:1.35;overflow-wrap:anywhere}
+.controls .edit {height:auto;min-height:42px;padding:6px 10px}
+.app .edit:disabled {opacity:.55}
 .duration {margin-top:14px;padding:12px;background:#1c2028;border:1px solid #303644;border-radius:9px}
 .duration svg {color:var(--muted)}
 .label {margin:25px 0 12px}
@@ -111,7 +152,7 @@
 .weight {max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .list .weight {max-width:48px}
 .rows,.participantRows {margin:0;padding:0;list-style:none;overflow:auto;max-height:max(230px,calc(100dvh - 260px));scrollbar-color:#454d61 transparent}
-.participantRows {max-height:max(180px,calc(100dvh - 275px))}
+.participantRows {max-height:max(180px,calc(100dvh - 290px))}
 .title {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row>span,.remove,.toggle {flex-shrink:0}
 .remove {width:36px;height:36px}
@@ -126,11 +167,12 @@
 .library .row {height:60px;gap:22px;padding:0 22px}
 .library .row:nth-child(odd) {background:#1c1f26}
 @media(max-width:1100px){
+  .workspace {grid-template-columns:minmax(0,1fr) 280px}
+  .workspace .stage {grid-area:1/1}
+  .sidebar {display:block;width:100%;min-width:0}
+  .sidebar .list {margin-top:20px;border-top:1px solid var(--line);padding-top:12px}
+  .participantRows {max-height:clamp(180px,calc(100dvh - 750px),420px)}
   .tools {display:grid;gap:12px}
-  .workspace,.workspace[data-folded=true] {grid-template-columns:minmax(0,1fr) 280px}
-  .stage {grid-area:1/1/3/2;align-self:start}
-  .list,.controls {grid-column:2}
-  .controls {padding-bottom:30px}
 }
 @media(max-width:760px){
   .app {display:block}
@@ -139,10 +181,9 @@
   .brand {margin:0 15px 0 4px;width:30px;height:30px}
   .app header {height:64px}
   .app h1 {font-size:23px}
-  .workspace,.workspace[data-folded=true] {display:flex;flex-direction:column;gap:22px}
-  .stage {order:-1;width:100%}
+  .workspace {display:flex;flex-direction:column;gap:22px}
+  .stage {position:static;width:100%}
   .disc {max-width:450px}
-  .list {order:1}
   .tools form {display:grid;grid-template-columns:1fr auto}
   .tools form>div {grid-column:1/-1}
   .app .batch,.app .primary {padding:0 9px;font-size:14px}

@@ -1,24 +1,7 @@
-import React, { useLayoutEffect, useMemo, useRef } from 'react'
-import { distribution, type Film } from './films'
+import React, { useLayoutEffect } from 'react'
+import { turn, type Sector } from './spin'
 
-const turn = Math.PI * 2
 const radius = 294
-
-function layout(films: Film[], weighted: boolean) {
-  const { active, probability, chance } = distribution(films, weighted)
-  if (!active.length) return []
-  // В исходном положении середина первого сектора находится под указателем.
-  const origin = -Math.PI / 2 - probability(active[0]) * Math.PI
-  let end = origin
-  return active.map((film, index) => {
-    const start = end
-    end = index === active.length - 1 ? origin + turn :
-      Math.min(origin + turn, start + probability(film) * turn)
-    return { film, start, end, chance: chance(film) }
-  })
-}
-
-type Sector = ReturnType<typeof layout>[number]
 
 function textColor(hex: string) {
   const [r,g,b] = [1,3,5].map(i => {
@@ -40,8 +23,8 @@ function fit(ctx: CanvasRenderingContext2D, text: string, width: number) {
   return chars.slice(0,low).join('') + '…'
 }
 
-function draw(canvas: HTMLCanvasElement, sectors: Sector[]) {
-  const size = canvas.getBoundingClientRect().width
+function draw(canvas: HTMLCanvasElement, sectors: Sector[], settled: number) {
+  const size = canvas.clientWidth
   if (!size) return
   const pixels = Math.round(size * window.devicePixelRatio)
   canvas.width = canvas.height = pixels
@@ -49,10 +32,27 @@ function draw(canvas: HTMLCanvasElement, sectors: Sector[]) {
   if (!ctx) return
   ctx.translate(pixels/2, pixels/2)
   ctx.scale(pixels/640, pixels/640)
+  // Обод и шкала вращаются вместе с секторами под неподвижной стрелкой.
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(0,0,309,0,turn)
+  ctx.strokeStyle = '#424959'
+  ctx.lineWidth = 2
+  ctx.stroke()
+  for (let i = 0; i < 120; i++) {
+    const major = i % 10 === 0
+    ctx.fillStyle = major ? '#edf3ff' : '#aab4ca'
+    ctx.fillRect(major ? -1.5 : -1, major ? -306 : -304, major ? 3 : 2, major ? 8 : 4)
+    ctx.rotate(turn / 120)
+  }
+  ctx.restore()
   ctx.beginPath()
   ctx.arc(0,0,radius,0,turn)
   ctx.fillStyle = '#1c2230'
   ctx.fill()
+  ctx.strokeStyle = '#cdd5e8'
+  ctx.lineWidth = 3
+  ctx.stroke()
   ctx.clip()
 
   for (const { film, start, end } of sectors) {
@@ -95,7 +95,7 @@ function draw(canvas: HTMLCanvasElement, sectors: Sector[]) {
     ctx.save()
     ctx.translate(distance*Math.cos(angle), distance*Math.sin(angle))
     const rotation = wide ? angle + Math.PI/2 : angle
-    ctx.rotate(rotation + (Math.cos(rotation) < 0 ? Math.PI : 0))
+    ctx.rotate(rotation + (Math.cos(rotation + settled) < 0 ? Math.PI : 0))
     ctx.fillStyle = textColor(film.color)
     ctx.font = '800 ' + font + 'px "Manrope Variable", sans-serif'
     const width = wide ? Math.min(320, 314*Math.tan(Math.min(span,Math.PI)/2)) : 188
@@ -104,12 +104,15 @@ function draw(canvas: HTMLCanvasElement, sectors: Sector[]) {
   }
 }
 
-export default function WheelCanvas({ films, weighted }: { films: Film[]; weighted: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  const sectors = useMemo(() => layout(films,weighted), [films,weighted])
+export default function WheelCanvas({ sectors, canvasRef, settled, running }: {
+  sectors: Sector[]
+  canvasRef: React.RefObject<HTMLCanvasElement | null>
+  settled: number
+  running: boolean
+}) {
   useLayoutEffect(() => {
-    const canvas = ref.current!
-    const redraw = () => draw(canvas,sectors)
+    const canvas = canvasRef.current!
+    const redraw = () => draw(canvas,sectors,settled)
     const observer = new ResizeObserver(redraw)
     observer.observe(canvas)
     window.addEventListener('resize',redraw)
@@ -120,18 +123,19 @@ export default function WheelCanvas({ films, weighted }: { films: Film[]; weight
       window.removeEventListener('resize',redraw)
       document.fonts.removeEventListener('loadingdone',redraw)
     }
-  }, [sectors])
+  }, [sectors, canvasRef, settled])
 
-  return <canvas ref={ref} role="img" aria-label={'Колесо фильмов. Участников: ' + sectors.length}
+  return <canvas ref={canvasRef} style={{pointerEvents: running ? "none" : "auto"}} role="img" aria-label={'Колесо фильмов. Участников: ' + sectors.length}
     onPointerMove={event => {
       const canvas = event.currentTarget
-      const box = canvas.getBoundingClientRect()
+      const box = canvas.parentElement!.getBoundingClientRect()
       const x = (event.clientX - box.left) * 640 / box.width - 320
       const y = (event.clientY - box.top) * 640 / box.height - 320
       const r = Math.hypot(x,y)
       const origin = sectors[0]?.start ?? 0
-      const angle = origin + (Math.atan2(y,x) - origin + turn) % turn
+      const angle = origin + (Math.atan2(y,x) - settled - origin + 2 * turn) % turn
       const hit = r > 61 && r <= radius && sectors.find(s => angle >= s.start && angle < s.end)
       canvas.title = hit ? hit.film.title + ' · ' + hit.chance : ''
     }}/>
 }
+
