@@ -1,0 +1,75 @@
+.page {
+  display:grid;
+  grid-template-columns:minmax(0,800px) 270px;
+  gap:32px;
+  max-width:1102px;
+  margin:30px auto;
+  font-size:14px;
+}
+.page h2,.row,.aside a,.presets>div,.icons,.swatches,.tiles,.center {display:flex;align-items:center;gap:10px}
+.page h2 {margin:0 0 16px;font-size:19px;scroll-margin-top:16px}
+.page h2 svg,.aside a:hover {color:var(--blue)}
+.page h3 {margin:0 0 14px;font-size:15px}
+.panel,.presets {border:1px solid #343943;border-radius:12px;background:#1a1d24;overflow:hidden}
+.panel {margin-bottom:28px}
+.background,.presets,.center {padding:18px}
+.row {min-height:56px;padding:12px 18px;flex-wrap:wrap}
+.panel>*+* {border-top:1px solid #303540}
+.row>label {margin-right:auto;cursor:pointer}
+.tiles {display:grid;grid-template-columns:1.55fr repeat(2,1fr);align-items:stretch}
+.gallery {display:grid;gap:8px;min-width:0}
+.background .gallery {margin:14px 0 8px}
+.center>div:last-child {flex:1;min-width:0;max-width:100%}
+.thumbs {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.thumbs[data-center=true] {max-width:340px}
+.thumbs>div {position:relative}
+.thumbs button:first-child {width:100%;aspect-ratio:1.55;padding:0;overflow:hidden;border:2px solid #40495a}
+.thumbs[data-center=true] button:first-child {aspect-ratio:1;border-radius:50%}
+.thumbs button:first-child[aria-pressed=true] {border-color:var(--blue)}
+.thumbs img {width:100%;height:100%;object-fit:cover}
+.thumbs button:first-child svg {position:absolute;bottom:2px;left:2px;color:white;background:#10131dec;border-radius:50%;padding:1px}
+.thumbs .delete {position:absolute;right:-3px;top:-4px;width:21px;height:21px;border-radius:50%;padding:0;background:#111720;color:white;border:1px solid #566077}
+.thumbs .delete:enabled:hover {background:#9f3044}
+.page .tiles>button {min-width:0;height:clamp(110px,10vw,155px);background-color:#111318;background-size:cover;background-position:center;border:2px solid #343a47;position:relative}
+.page .tiles button:hover {border-color:var(--blue);background-color:#161a24}
+.page .tiles button[aria-pressed=true] {border-color:var(--accent);background-color:#111318}
+.tiles span {position:absolute;bottom:8px;left:8px;background:#0e1019dd;color:white;padding:3px 7px;border-radius:5px;font-size:12px}
+.tiles button:not(.upload) svg {position:absolute;right:9px;top:9px;background:var(--accent);color:var(--ink);border-radius:50%;padding:2px}
+.page .tiles .upload {flex-direction:column;background:#21252d;border-style:dashed;font-size:13px}
+.page .tiles .stars,.page .tiles .stars:hover,.page .tiles .stars[aria-pressed=true] {background-image:url('./stars.svg')}
+.swatches {gap:8px}
+.page .swatches button {padding:0;border-radius:50%;height:26px;width:26px;color:var(--ink)}
+.page .swatches button[aria-pressed=true] {outline:1px solid #ccc;outline-offset:2px}
+.center {gap:26px}
+.sample {width:106px;aspect-ratio:1;border:3px solid white;box-shadow:0 0 0 6px #10141c;display:grid;place-items:center;background:#202536;border-radius:50%;flex:none;margin:6px}
+.sample img,.icons img {width:100%;height:100%;min-width:0;min-height:0;object-fit:cover;border-radius:50%}
+.picker {display:grid;gap:10px;min-width:0}
+.icons {gap:6px;flex-wrap:wrap}
+.picker .icons button {flex:1;min-width:33px;padding:4px;height:40px;background:#292e39;border-radius:8px}
+.picker .icons button[aria-pressed=true] {color:var(--blue);border-color:var(--accent)}
+.icons img {width:28px;height:28px}
+.picker .upload,.presets button {min-height:38px;border:1px solid #414a59;color:var(--blue);font-size:13px}
+.picker .clear,.page .clear {font-size:13px;padding:6px}
+.center small,.presets small {display:block;margin-top:10px}
+.aside {display:flex;flex-direction:column;gap:16px}
+.aside nav {display:grid;gap:6px}
+.aside a {text-decoration:none;color:inherit;padding:8px}
+.aside nav small {font-weight:800;letter-spacing:1px}
+.presets {margin-top:auto}
+.presets select {width:100%;padding:9px;color:inherit;background:#262a34;border:1px solid #393f4e;border-radius:7px;margin-bottom:12px;font:inherit}
+.presets button {flex:1;gap:4px}
+.presets button:last-child {color:var(--ink);background:var(--accent)}
+.tiles small {grid-column:1/-1}
+.page [role=alert],.picker [role=alert] {color:#ffaaaa}
+@media(max-width:1050px){
+  .page {grid-template-columns:minmax(0,1fr);gap:0}
+  .aside nav {display:none}
+  .aside {max-width:420px}
+}
+@media(max-width:640px){
+  .page .tiles {grid-template-columns:1fr 1fr}
+  .tiles .upload {grid-column:1/-1}
+  .center {flex-direction:column}
+  .row:has(.swatches)>label {width:100%}
+  .swatches {flex-wrap:wrap}
+}

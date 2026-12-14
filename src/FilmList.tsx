@@ -2,11 +2,13 @@ import React, { useRef, useState } from 'react'
 import { Button, Modal, Switch, Textarea, TextInput } from '@mantine/core'
 import { IconMovie, IconPlus, IconSearch, IconTrash, IconX, IconList, IconPencil } from '@tabler/icons-react'
 import { useFilms, parseTitles, searchKey, distribution, type Film } from './films'
+import { useAppearance } from './appearance'
 import FilmEditor from './FilmEditor'
 import s from './App.module.css'
 
 export default function FilmList() {
   const { films, add, remove, update, weighted, setWeighted } = useFilms()
+  const { chances, accent } = useAppearance(state => state.theme)
   const [editing, setEditing] = useState<Film | null>(null)
   const { active, chance } = distribution(films, weighted)
   const [title, setTitle] = useState('')
@@ -64,7 +66,7 @@ export default function FilmList() {
         {filter ? 'Найдено ' + visible.length + ' из ' + films.length : 'Всего фильмов · ' + films.length}
         {'　В колесе · ' + active.length}
       </div>
-      <Switch label="Учитывать веса" checked={weighted} onChange={event => setWeighted(event.currentTarget.checked)}/>
+      {chances && <Switch label="Учитывать веса" color={accent} checked={weighted} onChange={event => setWeighted(event.currentTarget.checked)}/>}
     </div>
     {editing && <FilmEditor film={editing} close={() => setEditing(null)}/>}
     {visible.length ? <ol ref={list} className={s.rows}>
@@ -73,14 +75,14 @@ export default function FilmList() {
         return <li className={s.row} key={id} data-off={!enabled}>
         <small>{String(i+1).padStart(2,'0')}</small><i style={{background:color}}/>
         <div className={s.title} title={title}>{title}</div>
-        <span className={s.weight} title={String(weight)}>Вес · {String(weight).replace('.', ',')}</span>
-        <b className={s.chance}>{enabled ? chance(film) : 'Вне игры'}</b>
+        {chances && <span className={s.weight} title={String(weight)}>Вес · {String(weight).replace('.', ',')}</span>}
+        <b className={s.chance} style={chances ? undefined : {marginLeft:'auto'}}>{enabled ? (chances ? chance(film) : '') : 'Вне игры'}</b>
         <div className={s.toggle}>
           <Switch checked={enabled} aria-label={'Участие фильма «'+title+'»'}
             title={enabled ? 'Временно исключить' : 'Вернуть в колесо'}
             onChange={() => update({...film, enabled: !enabled})}/>
         </div>
-        <button className={s.pencil} title="Изменить название, вес и цвет"
+        <button className={s.pencil} title={chances ? 'Изменить название, вес и цвет' : 'Изменить название и цвет'}
           aria-label={'Изменить фильм «'+title+'»'} onClick={() => setEditing(film)}>
           <IconPencil size={19}/>
         </button>

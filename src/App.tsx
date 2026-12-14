@@ -2,9 +2,9 @@ import React from 'react'
 import { create } from 'zustand'
 import { Button, Tooltip } from '@mantine/core'
 import {
-  IconList, IconChartBar, IconSettings, IconMovie,
+  IconList, IconChartBar, IconSettings,
   IconPlayerPlayFilled, IconClock, IconVolume, IconChevronDown, IconChevronUp,
-  IconWheel, IconPhoto, IconSparkles, IconDice5, IconChevronRight
+  IconWheel, IconChevronRight
 } from '@tabler/icons-react'
 import s from './App.module.css'
 
@@ -14,20 +14,27 @@ import { distribution, useFilms } from './films'
 import WheelCanvas from './WheelCanvas'
 import { useSpin, type Spin } from './useSpin'
 
-const useUI = create(() => ({ wheel: false, folded: false, symbol: 0 }))
-const symbols = [IconMovie, IconSparkles, IconDice5, IconPhoto]
+import SettingsPage, { CenterPicker, CenterPreview, icons } from './SettingsPage'
+import { themeStyle, useAppearance } from './appearance'
+
+const useUI = create(() => ({ wheel: false, folded: false, settings: false, quickStart: false }))
 
 function Navigation({ locked = false }: { locked?: boolean }) {
-  const { wheel } = useUI()
+  const { wheel, settings } = useUI()
   return <nav className={s.rail} aria-label="Разделы">
-    <div className={s.brand}><IconPlayerPlayFilled size={21}/></div>
+    <button className={s.brand} disabled={locked} aria-label="Открыть и запустить рулетку"
+      title="Открыть и запустить рулетку" onClick={() => {
+        useUI.setState({ wheel:true, settings:false, quickStart:true })
+        window.scrollTo({ top:0, behavior:'instant' })
+      }}><IconPlayerPlayFilled size={21}/></button>
     {[{label:'Фильмы', Icon:IconList}, {label:'Колесо', Icon:IconWheel}].map(({label,Icon},i) =>
       <Tooltip key={label} label={label} position="right">
-        <button disabled={locked && i === 0} aria-label={label} aria-pressed={wheel === !!i}
-          onClick={() => useUI.setState({wheel: !!i})}><Icon /></button>
+        <button disabled={locked && i === 0} aria-label={label} aria-pressed={!settings && wheel === !!i}
+          onClick={() => useUI.setState({wheel: !!i, settings:false})}><Icon /></button>
       </Tooltip>)}
     <button disabled aria-label="Статистика"><IconChartBar/></button>
-    <button disabled aria-label="Настройки"><IconSettings/></button>
+    <button disabled={locked} aria-label="Настройки" title="Настройки" aria-pressed={settings}
+      onClick={() => useUI.setState({settings:true})}><IconSettings/></button>
   </nav>
 }
 
@@ -35,6 +42,7 @@ const Participants = React.memo(function Participants({ locked }: { locked: bool
   const { films, weighted } = useFilms()
   const { active, chance } = distribution(films, weighted)
   const folded = useUI(state => state.folded)
+  const chances = useAppearance(state => state.theme.chances)
   return <aside className={s.list}>
     <button className={s.toggleList} onClick={()=>useUI.setState({folded:!folded})}
       aria-expanded={!folded} aria-controls="participants">
@@ -42,12 +50,12 @@ const Participants = React.memo(function Participants({ locked }: { locked: bool
       {folded?<IconChevronDown aria-hidden size={19}/>:<IconChevronUp aria-hidden size={19}/>}
     </button>
     <div id="participants" hidden={folded}>
-      {active.length > 0 && <p className={s.rule}>{weighted ? 'С учётом весов' : 'Равные шансы'}</p>}
+      {chances && active.length > 0 && <p className={s.rule}>{weighted ? 'С учётом весов' : 'Равные шансы'}</p>}
       <ol className={s.participantRows}>{active.map((film,index) => <li key={film.id} className={s.row}
         style={{background:'linear-gradient(95deg,#20232b 55%,'+film.color+'38)'}}>
         <small className={s.number}>{index+1}</small><i style={{background:film.color}}/><div className={s.title} title={film.title}>{film.title}</div>
-        <span className={s.weight} title={'Вес · '+film.weight}>{String(film.weight).replace('.', ',')}</span>
-        <b>{chance(film)}</b>
+        {chances && <span className={s.weight} title={'Вес · '+film.weight}>{String(film.weight).replace('.', ',')}</span>}
+        {chances && <b>{chance(film)}</b>}
       </li>)}</ol>{!active.length && <small>{films.length ? 'Все фильмы временно исключены' : 'Добавьте фильмы в список'}</small>}
       <button disabled={locked} className={s.edit} onClick={()=>useUI.setState({wheel:false})}>
         <IconList size={18}/>К списку фильмов</button>
@@ -58,7 +66,6 @@ const Participants = React.memo(function Participants({ locked }: { locked: bool
 function Wheel({ spin }: { spin: Spin }) {
   const films = useFilms(state => state.films)
   const first = spin.pointed?.film
-  const Symbol = symbols[useUI(state=>state.symbol)]
   return <section className={s.stage}>
     <strong title={first?.title}>{first?.title ?? (films.length ? "Нет активных фильмов" : "Добавьте фильмы")}</strong>
     <div className={s.disc}>
@@ -70,9 +77,9 @@ function Wheel({ spin }: { spin: Spin }) {
         <circle r="52" fill="#202536" stroke="#424a60"/>
         <path d="M-19 -309 Q-22 -325 0 -325 Q22 -325 19 -309 L0 -266Z"
           fill="white" stroke="#161c2e" strokeWidth="3" strokeLinejoin="round"/>
-        <circle cy="-308" r="6" fill="#397cea"/>
+        <circle cy="-308" r="6" fill="var(--accent)"/>
       </svg>
-      <Symbol size="9%" stroke={1.6}/>
+      <div className={s.hub}><CenterPreview/></div>
     </div>
   </section>
 }
@@ -117,8 +124,8 @@ function Section({ title, icon, value, children }: React.PropsWithChildren<{
 }
 
 function Controls({ spin }: { spin: Spin }) {
-  const active = useUI(state=>state.symbol)
-  const CenterIcon = symbols[active]
+  const { center, chances } = useAppearance(state => state.theme)
+  const CenterIcon = icons[center]
   const { running, winner, sectors, start } = spin
   const { settings, error, warning } = spin.options
   const duration = running ? spin.duration : settings.random
@@ -127,7 +134,7 @@ function Controls({ spin }: { spin: Spin }) {
     <div className={s.heading}>Управление<IconVolume size={20}/></div>
     <div role="status" aria-atomic="true">
       {winner && <div className={s.result} style={{borderLeftColor:winner.film.color}}>
-        <small>Победитель · {winner.chance}</small>
+        <small>Победитель{chances && ' · ' + winner.chance}</small>
         <strong>{winner.film.title}</strong>
       </div>}
     </div>
@@ -157,9 +164,7 @@ function Controls({ spin }: { spin: Spin }) {
     <small>Секторов · {sectors.length}</small>
     </Section>
     <Section title="Центр колеса" icon={<CenterIcon size={18} aria-hidden/>}>
-    <div className={s.symbols}>{symbols.map((Icon,i)=>
-      <button key={i} aria-label={['Кино','Искры','Кубик','Пейзаж'][i]} aria-pressed={active===i}
-        onClick={()=>useUI.setState({symbol:i})}><Icon size={23}/></button>)}</div>
+      <CenterPicker/>
     </Section>
     </div>
   </aside>
@@ -167,6 +172,12 @@ function Controls({ spin }: { spin: Spin }) {
 
 function WheelScreen() {
   const spin = useSpin()
+  const quickStart = useUI(state => state.quickStart)
+  React.useEffect(() => {
+    if (!quickStart || !useUI.getState().quickStart) return
+    useUI.setState({ quickStart:false })
+    spin.start()
+  }, [quickStart, spin.start])
   const warning = useFilms(state => state.warning)
   return <>
     <Navigation locked={spin.running}/>
@@ -186,14 +197,23 @@ function WheelScreen() {
 
 export default function App() {
   const warning = useFilms(state => state.warning)
-  const wheel = useUI(state => state.wheel)
-  if (wheel) return <div className={s.app}><WheelScreen/></div>
-  return <div className={s.app}>
-    <Navigation/>
-    <main>
-      <header><h1>Список фильмов</h1></header>{warning && <p role="alert">{warning}</p>}
-      <FilmList/>
-    </main>
+  const { wheel, settings } = useUI()
+  const look = useAppearance()
+  return <div className={s.app} style={themeStyle(look.theme)} data-bg={look.theme.background}>
+    {settings ? <>
+      <Navigation/>
+      <main>
+        <header><h1>Настройки</h1></header>
+        <SettingsPage/>
+      </main>
+    </> : wheel ? <WheelScreen/> : <>
+      <Navigation/>
+      <main>
+        <header><h1>Список фильмов</h1></header>{warning && <p role="alert">{warning}</p>}
+        <FilmList/>
+      </main>
+    </>}
+    {look.warning && <div className={s.notice} role="alert">{look.warning}</div>}
   </div>
 }
 

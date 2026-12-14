@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="510" height="360" viewBox="0 0 510 360">
+  <defs>
+    <radialGradient id="glow"><stop stop-color="#4361aa" stop-opacity=".28"/><stop offset="1" stop-color="#142443" stop-opacity="0"/></radialGradient>
+    <pattern id="dust" width="88" height="76" patternUnits="userSpaceOnUse">
+      <path d="M12 17h1m28 37h.5m14-49h1m19 37h.5M9 65h.5" stroke="#bfd7ff" stroke-opacity=".6" stroke-linecap="round"/>
+    </pattern>
+  </defs>
+  <ellipse cx="243" cy="174" rx="245" ry="170" fill="url(#glow)"/>
+  <rect width="510" height="360" fill="url(#dust)"/>
+  <g stroke-linecap="round" fill="none" stroke="#9bbdff">
+    <path d="M48 143 96 87 154 112 182 56 223 97M96 87 109 155 154 112M237 202 301 135 347 157 374 109 440 150M301 135 314 220 347 157M66 283 143 241 174 294 248 310M373 284 422 237 467 256" opacity=".45"/>
+    <path d="M48 143h.1M96 87h.1M154 112h.1M182 56h.1M223 97h.1M109 155h.1M237 202h.1M301 135h.1M347 157h.1M374 109h.1M440 150h.1M314 220h.1M66 283h.1M143 241h.1M174 294h.1M248 310h.1M373 284h.1M422 237h.1M467 256h.1" stroke-width="5"/>
+  </g>
+</svg>

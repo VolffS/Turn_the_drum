@@ -1,5 +1,6 @@
 import React, { useLayoutEffect } from 'react'
 import { turn, type Sector } from './spin'
+import { useAppearance } from './appearance'
 
 const radius = 294
 
@@ -23,7 +24,7 @@ function fit(ctx: CanvasRenderingContext2D, text: string, width: number) {
   return chars.slice(0,low).join('') + '…'
 }
 
-function draw(canvas: HTMLCanvasElement, sectors: Sector[], settled: number) {
+function draw(canvas: HTMLCanvasElement, sectors: Sector[], settled: number, ticks: boolean) {
   const size = canvas.clientWidth
   if (!size) return
   const pixels = Math.round(size * window.devicePixelRatio)
@@ -39,7 +40,7 @@ function draw(canvas: HTMLCanvasElement, sectors: Sector[], settled: number) {
   ctx.strokeStyle = '#424959'
   ctx.lineWidth = 2
   ctx.stroke()
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; ticks && i < 120; i++) {
     const major = i % 10 === 0
     ctx.fillStyle = major ? '#edf3ff' : '#aab4ca'
     ctx.fillRect(major ? -1.5 : -1, major ? -306 : -304, major ? 3 : 2, major ? 8 : 4)
@@ -110,9 +111,10 @@ export default function WheelCanvas({ sectors, canvasRef, settled, running }: {
   settled: number
   running: boolean
 }) {
+  const { ticks, chances } = useAppearance(state => state.theme)
   useLayoutEffect(() => {
     const canvas = canvasRef.current!
-    const redraw = () => draw(canvas,sectors,settled)
+    const redraw = () => draw(canvas,sectors,settled,ticks)
     const observer = new ResizeObserver(redraw)
     observer.observe(canvas)
     window.addEventListener('resize',redraw)
@@ -123,7 +125,7 @@ export default function WheelCanvas({ sectors, canvasRef, settled, running }: {
       window.removeEventListener('resize',redraw)
       document.fonts.removeEventListener('loadingdone',redraw)
     }
-  }, [sectors, canvasRef, settled])
+  }, [sectors, canvasRef, settled, ticks])
 
   return <canvas ref={canvasRef} style={{pointerEvents: running ? "none" : "auto"}} role="img" aria-label={'Колесо фильмов. Секторов: ' + sectors.length}
     onPointerMove={event => {
@@ -135,7 +137,7 @@ export default function WheelCanvas({ sectors, canvasRef, settled, running }: {
       const origin = sectors[0]?.start ?? 0
       const angle = origin + (Math.atan2(y,x) - settled - origin + 2 * turn) % turn
       const hit = r > 61 && r <= radius && sectors.find(s => angle >= s.start && angle < s.end)
-      canvas.title = hit ? hit.film.title + ' · ' + hit.chance : ''
+      canvas.title = hit ? hit.film.title + (chances ? ' · ' + hit.chance : '') : ''
     }}/>
 }
 
