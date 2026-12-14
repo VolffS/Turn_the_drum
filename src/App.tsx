@@ -11,11 +11,8 @@ import s from './App.module.css'
 import FilmList from './FilmList'
 import { distribution, useFilms } from './films'
 
-const examples = [
-  ['Интерстеллар', '#477de4'], ['Дюна', '#8561d5'],
-  ['Начало', '#cf5381'], ['Марсианин', '#e67443'],
-  ['Остров собак', '#209b87'], ['Матрица', '#349abe'],
-]
+import WheelCanvas from './WheelCanvas'
+
 const useUI = create(() => ({ wheel: false, folded: false, symbol: 0 }))
 const symbols = [IconMovie, IconSparkles, IconDice5, IconPhoto]
 
@@ -46,9 +43,9 @@ function Participants() {
     </div>
     <div id="participants" hidden={folded}>
       {active.length > 0 && <p className={s.rule}>{weighted ? 'С учётом весов' : 'Равные шансы'}</p>}
-      <ol className={s.participantRows}>{active.map(film => <li key={film.id} className={s.row}
+      <ol className={s.participantRows}>{active.map((film,index) => <li key={film.id} className={s.row}
         style={{background:'linear-gradient(95deg,#20232b 55%,'+film.color+'38)'}}>
-        <i style={{background:film.color}}/><div className={s.title} title={film.title}>{film.title}</div>
+        <small className={s.number}>{index+1}</small><i style={{background:film.color}}/><div className={s.title} title={film.title}>{film.title}</div>
         <span className={s.weight} title={'Вес · '+film.weight}>{String(film.weight).replace('.', ',')}</span>
         <b>{chance(film)}</b>
       </li>)}</ol>{!active.length && <small>{films.length ? 'Все фильмы временно исключены' : 'Добавьте фильмы в список'}</small>}
@@ -58,21 +55,19 @@ function Participants() {
   </aside>
 }
 
-// Статичный макет для шести демонстрационных фильмов.
-function Preview() {
+
+function Wheel() {
+  const { films, weighted } = useFilms()
+  const first = films.find(f => f.enabled)
   const Symbol = symbols[useUI(state=>state.symbol)]
   return <section className={s.stage}>
-    <strong>Пример колеса</strong>
+    <strong title={first?.title}>{first?.title ?? (films.length ? "Нет активных фильмов" : "Добавьте фильмы")}</strong>
     <div className={s.disc}>
-      <svg viewBox="-320 -320 640 640" role="img" aria-label="Предпросмотр колеса">
-        <circle r="309" fill="#222733" stroke="#424959" strokeWidth="2"/>
+      <WheelCanvas films={films} weighted={weighted}/>
+      <svg viewBox="-320 -320 640 640" aria-hidden="true">
+        <circle r="309" fill="none" stroke="#424959" strokeWidth="2"/>
+        <circle r="294" fill="none" stroke="#cdd5e8" strokeWidth="1.5"/>
         <circle r="302" fill="none" stroke="#aab4ca" strokeWidth="4" strokeDasharray="2 13.813"/>
-        {examples.map(([title,color],i) => <g key={title} transform={'rotate('+i*60+')'}>
-          <path d="M0 0 L-147 -254.612 A294 294 0 0 1 147 -254.612 Z"
-            fill={color} stroke="#ffffffbf" strokeWidth="1.6"/>
-          <text y="-181" fill="white" textAnchor="middle" fontSize="18" fontWeight="800"
-            transform={i>1 && i<5?'rotate(180 0 -187)':undefined}>{title}</text>
-        </g>)}
         <circle r="61" fill="#121522" stroke="#fff" strokeWidth="3"/>
         <circle r="52" fill="#202536" stroke="#424a60"/>
         <path d="M-19 -309 Q-22 -325 0 -325 Q22 -325 19 -309 L0 -266Z"
@@ -107,11 +102,12 @@ export default function App() {
   return <div className={s.app}>
     <Navigation/>
     <main>
-      <header><h1>{wheel?'Колесо':'Список фильмов'}</h1>{wheel && <small>Демо</small>}</header>{warning && <p role="alert">{warning}</p>}
+      <header><h1>{wheel?'Колесо':'Список фильмов'}</h1></header>{warning && <p role="alert">{warning}</p>}
       {wheel ? <div className={s.workspace} data-folded={folded}>
-        <Participants/><Preview/><Controls/>
+        <Participants/><Wheel/><Controls/>
       </div> : <FilmList/>}
     </main>
   </div>
 }
+
 

@@ -29,11 +29,13 @@ export function distribution(films: Film[], weighted: boolean) {
   const max = weighted ? active.reduce((m, f) => Math.max(m, f.weight), 0) : 1
   const share = (film: Film) => weighted ? film.weight / max : 1
   const total = active.reduce((sum, film) => sum + share(film), 0)
+  const probability = (film: Film) => film.enabled && total ? share(film) / total : 0
   return {
     active,
+    probability,
     chance(film: Film) {
       if (!film.enabled || !total) return '0%'
-      const percent = 100 * share(film) / total
+      const percent = 100 * probability(film)
       if (percent < 0.01) return '<0,01%'
       if (active.length > 1 && percent > 99.99) return '>99,99%'
       return percent.toLocaleString('ru', { maximumFractionDigits: 2 }) + '%'
