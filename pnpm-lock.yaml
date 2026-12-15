@@ -6,7 +6,11 @@ settings:
 
 importers:
 
-  .:
+  .: {}
+
+  backend: {}
+
+  frontend:
     dependencies:
       '@fontsource-variable/manrope':
         specifier: ^5.3.2

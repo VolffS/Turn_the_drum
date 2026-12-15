@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import { getServerCapabilities } from './storage/capabilities'
 import SoundSettings from './SoundSettings'
 import { ColorInput, Switch } from '@mantine/core'
 import { IconPalette, IconPlus, IconCheck, IconWheel, IconMovie, IconSparkles,
@@ -131,6 +132,22 @@ function Presets() {
   </section>
 }
 
+function StorageStatus() {
+  const [status, setStatus] = useState('')
+  useEffect(() => {
+    if (!document.querySelector('meta[name="drum-api"]')) return
+    let active = true
+    void getServerCapabilities().then(info => {
+      if (!active) return
+      if (!info) setStatus('Нет связи с сервером')
+      else if (!info.storageAvailable) setStatus('Серверное хранение пока не подключено')
+      else setStatus(info.access === 'denied' ? 'Нет доступа к серверным данным' : 'Серверное хранение доступно')
+    })
+    return () => { active = false }
+  }, [])
+  return status ? <div role="status">Данные хранятся в браузере.<br/><small>{status}</small></div> : null
+}
+
 export default function SettingsPage() {
   const { theme, change } = useAppearance()
   const [draft,setDraft] = useState<string>()
@@ -192,6 +209,7 @@ export default function SettingsPage() {
         <a href="#wheel-style"><IconWheel size={18}/>Колесо</a>
         <a href="#sound"><IconMusic size={18}/>Звук</a>
       </nav>
+      <StorageStatus/>
       <Presets/>
       <button className={s.clear} onClick={() => {setDraft(undefined);change({...defaults, photo:theme.photo, image:theme.image})}}>
         <IconRefresh size={16}/>Сбросить оформление</button>

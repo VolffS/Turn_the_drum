@@ -1,0 +1,19 @@
+import { defineConfig } from 'vite'
+
+export default defineConfig(({ mode, command }) => {
+  const full = command === 'serve' && mode === 'full'
+  return {
+    base: './',
+    server: {
+      host: '127.0.0.1',
+      fs: { allow: ['.', '../node_modules'] },
+      proxy: full ? { '/api/capabilities': 'http://127.0.0.1:3000' } : undefined,
+    },
+    plugins: full ? [{
+      name:'drum-dev-api',
+      transformIndexHtml() {
+        return [{ tag:'meta', attrs:{ name:'drum-api', content:'/api/capabilities' }, injectTo:'head' }]
+      },
+    }] : [],
+  }
+})

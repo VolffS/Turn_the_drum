@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { newId } from './id'
 import { storage, MigrationError, type FilmList } from './storage'
 
 export type Film = { id: string; title: string; color: string; weight: number; enabled: boolean }
@@ -90,7 +91,7 @@ export const useFilms = create<State & {
     const added = titles.map((title, index) => {
       const color = palette.find(c => !used.has(c)) ?? palette[(films.length + index) % palette.length]
       used.add(color)
-      return { title, color, weight: 1, enabled: true, id: crypto.randomUUID() }
+      return { title, color, weight: 1, enabled: true, id: newId() }
     })
     set(save([...films, ...added], get().weighted))
     return added.length

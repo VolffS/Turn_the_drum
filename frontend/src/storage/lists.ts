@@ -1,4 +1,6 @@
 import type { FilmList } from './types'
+import type { Film } from '../films'
+import { newId } from '../id'
 
 const key = 'turn-the-drum.lists.v1'
 const legacyKey = 'turn-the-drum.films.v1'
@@ -42,7 +44,7 @@ function read(): Catalog {
   const { films, weighted } = Array.isArray(old) ? { films: old, weighted: false } : old
   const now = new Date().toISOString()
   const list: FilmList = {
-    id: crypto.randomUUID(), name: 'Основной список', createdAt: now, updatedAt: now, weighted,
+    id: newId(), name: 'Основной список', createdAt: now, updatedAt: now, weighted,
     films: films.map((f: Film) => ({ ...f, enabled: f.enabled === undefined ? true : f.enabled })),
   }
   checkFilms(list)

@@ -1,0 +1,10 @@
+{
+  "name": "@drum/backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env src/server.js --api-only",
+    "dev:full": "node --env-file-if-exists=.env src/server.js --api-only",
+    "start": "node --env-file-if-exists=.env src/server.js"
+  }
+}

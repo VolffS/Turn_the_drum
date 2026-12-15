@@ -1,7 +1,7 @@
 import type { Film } from '../films'
 import type { Settings } from '../spinSettings'
 import type { Levels } from '../wheelAudio'
-import type { Saved } from '../appearance'
+import type { Saved } from '../appearanceFormat'
 import type { Channel, Libraries, Library } from '../audioLibrary'
 
 export type StorageContext = {
