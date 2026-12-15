@@ -1,6 +1,5 @@
 import { useState } from 'react'
-
-const key = 'turn-the-drum.spin.v1'
+import { storage } from './storage'
 const defaults = { random: false, fixed: '15', min: '10', max: '30', split: 0 }
 export type Settings = typeof defaults
 
@@ -15,20 +14,23 @@ function validate(s: Settings) {
   return ''
 }
 
-function load(): Settings {
+let savedSettings = defaults
+let readError = ''
+
+export async function restoreSpinSettings() {
   try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (saved && typeof saved.random === 'boolean' &&
-        Number.isInteger(saved.split) && saved.split >= 0 && saved.split <= 9 &&
-        [saved.fixed, saved.min, saved.max].every(v => typeof v === 'string' && validSeconds(v)) &&
-        Number(saved.min) <= Number(saved.max)) return saved
-  } catch { /* При недоступном хранилище можно работать в памяти. */ }
-  return defaults
+    const saved = await storage.getSettings('spin')
+    if (saved === undefined) return
+    if (typeof saved.random !== 'boolean' || !Number.isInteger(saved.split) || saved.split < 0 || saved.split > 9 ||
+        ![saved.fixed, saved.min, saved.max].every(v => typeof v === 'string' && validSeconds(v)) ||
+        Number(saved.min) > Number(saved.max)) throw new Error()
+    savedSettings = saved
+  } catch { readError = 'Не удалось прочитать настройки колеса. Сохранение отключено.' }
 }
 
 export function useSpinSettings() {
-  const [settings, setSettings] = useState(load)
-  const [warning, setWarning] = useState('')
+  const [settings, setSettings] = useState(savedSettings)
+  const [warning, setWarning] = useState(readError)
   function change(patch: Partial<Settings>) {
     const next = { ...settings, ...patch }
     if (patch.random !== undefined && validate(settings)) {
@@ -37,12 +39,11 @@ export function useSpinSettings() {
     }
     setSettings(next)
     if (validate(next)) return
-    try {
-      localStorage.setItem(key, JSON.stringify(next))
-      setWarning('')
-    } catch {
-      setWarning('Не удалось сохранить настройки колеса.')
-    }
+    savedSettings = next
+    if (readError) return
+    void storage.saveSettings('spin', next)
+      .then(() => setWarning(''))
+      .catch(() => setWarning('Не удалось сохранить настройки колеса.'))
   }
   return { settings, change, error: validate(settings), warning }
 }

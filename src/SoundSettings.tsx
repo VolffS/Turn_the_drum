@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react'
 import { Switch } from '@mantine/core'
 import { IconMusic, IconPlayerPlayFilled, IconPlayerStopFilled, IconTrash, IconUpload, IconChevronRight, IconCheck } from '@tabler/icons-react'
-import { changeSound, previewTrack, stopPreview, useSound } from './wheelAudio'
+import { changeSound, previewTrack, stopPreview, useSound, useSoundWarning } from './wheelAudio'
 import { addTracks, selectTrack, removeTrack, useTrack, type Channel } from './audioLibrary'
 import { useAppearance } from './appearance'
 import s from './Appearance.module.css'
@@ -79,7 +79,7 @@ function Library({ channel }: { channel: Channel }) {
 
 export default function SoundSettings() {
   const muted = useSound(state => state.muted)
-  const warning = useTrack(state => state.warning)
+  const warning = [useTrack(state => state.warning), useSoundWarning()].filter(Boolean).join(' ')
   const accent = useAppearance(state => state.theme.accent)
   useEffect(() => () => stopPreview(), [])
   return <>

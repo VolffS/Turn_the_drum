@@ -1,98 +1,21 @@
 import { create } from 'zustand'
+import { storage } from './storage'
+import { defaults, validImage, type Appearance, type Saved } from './appearanceFormat'
+export { defaults, parseAppearance, type Appearance } from './appearanceFormat'
 
-export type Appearance = {
-  accent: string
-  background: 'plain' | 'stars' | 'custom'
-  photo: string
-  center: number
-  image: string
-  chances: boolean
-  ticks: boolean
-}
-
-export const defaults: Appearance = {
-  accent: '#397ff4', background: 'plain', photo: '', center: 0, image: '', chances: true, ticks: true,
-}
-const key = 'turn-the-drum.appearance.v1'
-const validImage = (value: unknown) => typeof value === 'string' && (!value ||
-  (value.length < 2100000 && /^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/.test(value)) ||
-  (value.length <= 13981038 && /^data:image\/gif;base64,R0lGOD[ld]h[A-Za-z0-9+/]+=*$/.test(value)))
-
-export function parseAppearance(text: string): Appearance {
-  const { accent, background, photo, center, image, chances, ticks } = JSON.parse(text)
-  if (typeof accent !== 'string' || !/^#[a-f0-9]{6}$/i.test(accent) ||
-      !['plain','stars','custom'].includes(background) || !validImage(photo) ||
-      (background === 'custom' && !photo) || !validImage(image) ||
-      !Number.isInteger(center) || center < 0 || center > 5 || (center === 5 && !image) ||
-      typeof chances !== 'boolean' || typeof ticks !== 'boolean') throw new Error('Некорректный пресет')
-  return { accent, background, photo, center, image, chances, ticks }
-}
-
-type Galleries = { backgrounds: string[]; centers: string[] }
-type Saved = Galleries & { theme: Appearance }
-let database: IDBDatabase | undefined
-const failure = 'Браузер не смог сохранить оформление. Изменения доступны только в этой вкладке.'
-
-// Храним выбор отдельно, чтобы смена цвета не перезаписывала все изображения.
-function save(state: Saved, previous?: Saved) {
-  const { theme, backgrounds, centers } = state
-  const warn = () => useAppearance.setState({ warning: failure })
-  try {
-    if (!database) return warn()
-    const tx = database.transaction('appearance','readwrite')
-    tx.onabort = warn
-    const store = tx.objectStore('appearance')
-    if (previous?.backgrounds !== backgrounds) store.put(backgrounds,'backgrounds')
-    if (previous?.centers !== centers) store.put(centers,'centers')
-    store.put({ ...theme, photo:backgrounds.indexOf(theme.photo), image:centers.indexOf(theme.image) }, 'theme')
-    tx.oncomplete = () => {
-      try { localStorage.removeItem(key) } catch { /* Старые данные не мешают чтению IndexedDB. */ }
-    }
-  } catch { warn() }
+let pending = Promise.resolve()
+function save({ theme, backgrounds, centers }: Saved) {
+  pending = pending.then(() => storage.saveAppearance({ theme, backgrounds, centers }))
+    .catch(() => { useAppearance.setState({ warning:'Оформление изменено только в этой вкладке.' }) })
 }
 
 export async function restoreAppearance() {
   try {
-    database = await new Promise<IDBDatabase>((resolve,reject) => {
-      const request = indexedDB.open('turn-the-drum-media',1)
-      request.onupgradeneeded = () => request.result.createObjectStore('appearance')
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = request.onblocked = () => reject()
-    })
-    const store = database.transaction('appearance').objectStore('appearance')
-    function read<T>(name: string) {
-      return new Promise<T | undefined>((resolve,reject) => {
-        const request = store.get(name)
-        request.onsuccess = () => resolve(request.result)
-        request.onerror = () => reject()
-      })
-    }
-    const [saved, backgrounds = [], centers = []] = await Promise.all([
-      read<Omit<Appearance,'photo'|'image'> & {photo:number; image:number}>('theme'),
-      read<string[]>('backgrounds'), read<string[]>('centers'),
-    ])
-    if (saved) {
-      for (const list of [backgrounds,centers]) {
-        if (!Array.isArray(list) || list.length > 5 || !list.every(validImage)) throw new Error()
-      }
-      const theme = parseAppearance(JSON.stringify({ ...saved,
-        photo:backgrounds[saved.photo] ?? '', image:centers[saved.image] ?? '',
-      }))
-      useAppearance.setState({ theme, backgrounds, centers })
-      return
-    }
+    const saved = await storage.getAppearance()
+    if (saved) useAppearance.setState(saved)
   } catch {
-    database = undefined
     useAppearance.setState({warning:'Не удалось открыть хранилище оформления.'})
   }
-  try {
-    const legacy = localStorage.getItem(key)
-    if (legacy) {
-      const theme = parseAppearance(legacy)
-      useAppearance.setState({ theme, backgrounds:theme.photo ? [theme.photo] : [], centers:theme.image ? [theme.image] : [] })
-      save(useAppearance.getState())
-    }
-  } catch { useAppearance.setState({warning:'Не удалось прочитать прежнее оформление.'}) }
 }
 
 export const useAppearance = create<Saved & {
@@ -112,7 +35,7 @@ export const useAppearance = create<Saved & {
     const backgrounds = include(prev.backgrounds, theme.photo)
     const centers = include(prev.centers, theme.image)
     set({ theme, backgrounds, centers, warning:'' })
-    save(get(),prev)
+    save(get())
   },
   remove(center,src) {
     const prev = get()
@@ -127,7 +50,7 @@ export const useAppearance = create<Saved & {
     }
     const group = center ? 'centers' : 'backgrounds'
     set({ theme, [group]:prev[group].filter(item => item !== src), warning:'' })
-    save(get(),prev)
+    save(get())
   },
 }))
 

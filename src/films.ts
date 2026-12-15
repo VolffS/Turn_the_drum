@@ -1,7 +1,7 @@
 import { create } from 'zustand'
+import { storage, MigrationError, type FilmList } from './storage'
 
 export type Film = { id: string; title: string; color: string; weight: number; enabled: boolean }
-const storageKey = 'turn-the-drum.films.v1'
 export const palette = ['#477de4','#8561d5','#cf5381','#e67443','#209b87','#349abe','#e8ac36','#829c47']
 const clean = (title: string) => title.trim().replace(/\s+/gu, ' ')
 export const searchKey = (title: string) => clean(title).normalize().toLocaleLowerCase('ru')
@@ -44,35 +44,34 @@ export function distribution(films: Film[], weighted: boolean) {
 }
 
 type State = { films: Film[]; weighted: boolean }
-function load(): State & { warning: string } {
+let active: FilmList | undefined
+
+export async function restoreFilms() {
   try {
-    const data = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
-    // В версии 0.2 сохранялся только массив фильмов.
-    const { films, weighted } = Array.isArray(data) ? { films: data, weighted: false } : data
-    const ids = new Set<string>()
-    if (typeof weighted !== 'boolean' || !Array.isArray(films) || !films.every(f => {
-      if (!f || typeof f.id !== 'string' || !f.id || ids.has(f.id) ||
-        typeof f.title !== 'string' || !clean(f.title) || !Number.isFinite(f.weight) || f.weight <= 0 ||
-        (f.enabled !== undefined && typeof f.enabled !== 'boolean') ||
-        typeof f.color !== 'string' || !/^#[a-f0-9]{6}$/i.test(f.color)) return false
-      ids.add(f.id)
-      return true
-    })) throw new Error('Invalid film list')
-    return { films: films.map(f => ({ ...f, enabled: f.enabled ?? true })), weighted, warning: '' }
-  } catch {
-    return { films: [], weighted: false, warning: 'Не удалось прочитать список. Автосохранение отключено до перезагрузки страницы.' }
+    active = await storage.getList()
+    useFilms.setState({ films:active.films, weighted:active.weighted })
+  } catch (error) {
+    active = undefined
+    const list = error instanceof MigrationError ? error.list : undefined
+    useFilms.setState({
+      films:list?.films ?? [], weighted:list?.weighted ?? false,
+      warning:(list ? 'Не удалось перенести список.' : 'Не удалось прочитать список.') +
+        ' Автосохранение отключено до перезагрузки страницы.',
+    })
   }
 }
 
-const initial = load()
 function save(films: Film[], weighted: boolean) {
-  if (initial.warning) return { films, weighted, warning: initial.warning }
-  try {
-    localStorage.setItem(storageKey, JSON.stringify({films, weighted}))
-    return { films, weighted, warning: '' }
-  } catch {
-    return { films, weighted, warning: 'Не удалось сохранить изменения. Они доступны только в этой вкладке до перезагрузки.' }
+  if (active) {
+    const list = { ...active, films, weighted, updatedAt:new Date().toISOString() }
+    active = list
+    void storage.saveList(list).then(() => {
+      if (active === list) useFilms.setState({ warning:'' })
+    }).catch(() => {
+      if (active === list) useFilms.setState({ warning:'Список изменён только в этой вкладке.' })
+    })
   }
+  return { films, weighted }
 }
 
 export const useFilms = create<State & {
@@ -82,7 +81,7 @@ export const useFilms = create<State & {
   add: (text: string) => number
   remove: (id: string) => void
 }>((set, get) => ({
-  ...initial,
+  films:[], weighted:false, warning:'',
   add(text) {
     const films = get().films
     const { titles } = parseTitles(text, films)

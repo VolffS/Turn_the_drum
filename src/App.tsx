@@ -16,7 +16,7 @@ import { useSpin, type Spin } from './useSpin'
 
 import SettingsPage, { CenterPicker, CenterPreview, icons } from './SettingsPage'
 import { themeStyle, useAppearance } from './appearance'
-import { changeSound, enableAudio, useSound } from './wheelAudio'
+import { changeSound, enableAudio, useSound, useSoundWarning } from './wheelAudio'
 import { useTrack } from './audioLibrary'
 
 const useUI = create(() => ({ wheel: false, folded: false, settings: false, quickStart: false }))
@@ -151,7 +151,7 @@ function Section({ title, icon, value, children }: React.PropsWithChildren<{
 
 function Controls({ spin }: { spin: Spin }) {
   const muted = useSound(state => state.muted)
-  const audioWarning = useTrack(state => state.warning)
+  const audioWarning = [useTrack(state => state.warning), useSoundWarning()].filter(Boolean).join(' ')
   const muteLabel = muted ? 'Включить звук' : 'Выключить звук'
   const { center, chances } = useAppearance(state => state.theme)
   const CenterIcon = icons[center]

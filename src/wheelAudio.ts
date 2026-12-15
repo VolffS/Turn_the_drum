@@ -1,20 +1,26 @@
 import { create } from 'zustand'
 import { useTrack, restoreTracks, type Channel } from './audioLibrary'
-
-const key = 'turn-the-drum.sound.v1'
+import { storage } from './storage'
 const defaults = { muted: false, volume: 65, music: 85, mechanics: 0, victory: 0 }
-type Levels = typeof defaults
+export type Levels = typeof defaults
 
-function load(): Levels {
+export const useSound = create<Levels>(() => defaults)
+export const useSoundWarning = create<string>(() => '')
+let readable = false
+
+export async function restoreSound() {
   try {
-    const data = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (typeof data?.muted === 'boolean' && [data.volume,data.music,data.mechanics,data.victory]
-      .every(n => Number.isInteger(n) && n >= 0 && n <= 100)) return data
-  } catch { /* Используем настройки по умолчанию. */ }
-  return defaults
+    const data = await storage.getSettings('sound')
+    if (data !== undefined) {
+      if (typeof data.muted !== 'boolean' || ![data.volume,data.music,data.mechanics,data.victory]
+        .every(n => Number.isInteger(n) && n >= 0 && n <= 100)) throw new Error()
+      useSound.setState(data)
+    }
+    readable = true
+    levels()
+  } catch { useSoundWarning.setState('Не удалось прочитать громкость. Сохранение отключено.') }
 }
 
-export const useSound = create<Levels>(() => load())
 const player = new Audio()
 let fade = 1
 let generation = 0
@@ -95,7 +101,9 @@ export function enableAudio() {
 
 export function changeSound(patch: Partial<Levels>) {
   useSound.setState(patch)
-  try { localStorage.setItem(key,JSON.stringify(useSound.getState())) } catch { /* Только в памяти. */ }
+  if (readable) void storage.saveSettings('sound', useSound.getState())
+    .then(() => useSoundWarning.setState(''))
+    .catch(() => useSoundWarning.setState('Громкость изменена только в этой вкладке.'))
   if (patch.muted) levels()
   else enableAudio()
 }

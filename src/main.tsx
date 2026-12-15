@@ -5,6 +5,9 @@ import '@mantine/core/styles.css'
 import '@fontsource-variable/manrope/index.css'
 import App from './App'
 import { restoreAppearance } from './appearance'
+import { restoreFilms } from './films'
+import { restoreSpinSettings } from './spinSettings'
+import { restoreSound } from './wheelAudio'
 
 const theme = createTheme({
   fontFamily: 'Manrope Variable, sans-serif',
@@ -12,6 +15,6 @@ const theme = createTheme({
   primaryColor: 'blue',
 })
 
-restoreAppearance().then(() => createRoot(document.getElementById('root')!).render(
+Promise.all([restoreAppearance(), restoreFilms(), restoreSpinSettings(), restoreSound()]).then(() => createRoot(document.getElementById('root')!).render(
   <MantineProvider theme={theme} forceColorScheme="dark"><App /></MantineProvider>
 ))

@@ -1,8 +1,9 @@
+import { storage } from './storage'
 import { create } from 'zustand'
 
 export type Channel = 'music' | 'mechanics' | 'victory'
-type Library = { files: File[]; selected: number }
-type Libraries = Record<Channel, Library>
+export type Library = { files: File[]; selected: number }
+export type Libraries = Record<Channel, Library>
 
 const empty = (): Library => ({ files: [], selected: -1 })
 export const useTrack = create(() => ({
@@ -10,49 +11,15 @@ export const useTrack = create(() => ({
   warning: '', busy: true, preview: '',
 }))
 
-function storage(update?: { channel: Channel; library: Library }) {
-  return new Promise<Libraries>((resolve,reject) => {
-    const request = indexedDB.open('turn-the-drum-audio',1)
-    request.onupgradeneeded = () => request.result.createObjectStore('tracks')
-    request.onerror = request.onblocked = () => reject()
-    request.onsuccess = () => {
-      const db = request.result
-      const tx = db.transaction('tracks', update ? 'readwrite' : 'readonly')
-      const store = tx.objectStore('tracks')
-      const result: Libraries = { music:empty(), mechanics:empty(), victory:empty() }
-      tx.oncomplete = () => resolve(result)
-      tx.onabort = () => reject()
-      db.close()
-      if (update) {
-        store.put(update.library, update.channel)
-        if (update.channel === 'music') store.delete('spin')
-        return
-      }
-      for (const channel of ['music','mechanics','victory'] as const) {
-        const read = store.get(channel)
-        read.onsuccess = () => {
-          if (read.result) result[channel] = read.result
-          else if (channel === 'music') {
-            const old = store.get('spin')
-            old.onsuccess = () => {
-              if (old.result instanceof File) result.music = { files:[old.result], selected:0 }
-            }
-          }
-        }
-      }
-    }
-  })
-}
-
 export async function restoreTracks() {
-  try { useTrack.setState(await storage()) }
+  try { useTrack.setState(await storage.getTracks()) }
   catch { useTrack.setState({ warning:'Не удалось загрузить сохранённые звуки.' }) }
   finally { useTrack.setState({ busy:false }) }
 }
 
 async function commit(channel: Channel, library: Library) {
   useTrack.setState({ [channel]:library, warning:'', busy:true })
-  try { await storage({channel,library}) }
+  try { await storage.saveTracks(channel,library) }
   catch { useTrack.setState({warning:'Изменение звука сохранено только в этой вкладке.'}) }
   finally { useTrack.setState({busy:false}) }
 }
