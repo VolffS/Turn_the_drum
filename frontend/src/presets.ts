@@ -71,17 +71,22 @@ function same<T extends object>(a:T,b:T) {
   return (Object.keys(a) as (keyof T)[]).every(k => a[k] === b[k])
 }
 
+export function appearanceDiffers(theme:Appearance,target:Appearance) {
+  const {photo,image,...style} = theme
+  return !same(style,target) ||
+    (theme.background === 'custom' && key(photo) !== target.photo) ||
+    (theme.center === 5 && key(image) !== target.image)
+}
+
 export async function differs(p:Preset) {
   const {theme} = useAppearance.getState()
   const tracks = useTrack.getState()
-  const {photo,image,...style} = theme
-  if (!same(style,p.theme) || !same(p.spin,currentSpin()) || !same(p.sound,useSound.getState())) return true
+  if (!same(p.spin,currentSpin()) || !same(p.sound,useSound.getState())) return true
   for (const c of channels) {
     const file = tracks.files[tracks.selected[c]]
     if ((file ? await fileKey(file) : '') !== p.audio[c]) return true
   }
-  return (theme.background === 'custom' && key(photo) !== p.theme.photo) ||
-    (theme.center === 5 && key(image) !== p.theme.image)
+  return appearanceDiffers(theme,p.theme)
 }
 
 export async function capture(name:string) {
@@ -98,10 +103,9 @@ export async function capture(name:string) {
 }
 
 type Bundle = {theme:Appearance; files:Partial<AudioMap<File>>}
-async function resolve(p:Preset, incoming?:Bundle) {
+const missing = 'Файл пресета удалён. Верните его в медиатеку или импортируйте пресет с файлами.'
+export function resolveTheme(p:Preset, incoming?:Bundle) {
   const gallery = useAppearance.getState()
-  const tracks = useTrack.getState()
-  const missing = 'Файл пресета удалён. Верните его в медиатеку или импортируйте пресет с файлами.'
   function find(list:string[],id:string,src?:string) {
     if (!id) return ''
     if (src && key(src) === id) return src
@@ -109,9 +113,14 @@ async function resolve(p:Preset, incoming?:Bundle) {
     if (!saved) throw new Error(missing)
     return saved
   }
-  const theme = {...p.theme,
+  return {...p.theme,
     photo:find(gallery.backgrounds,p.theme.photo,incoming?.theme.photo),
     image:find(gallery.centers,p.theme.image,incoming?.theme.image)}
+}
+
+async function resolve(p:Preset, incoming?:Bundle) {
+  const theme = resolveTheme(p,incoming)
+  const tracks = useTrack.getState()
   const files:Bundle['files'] = {}
   for (const c of channels) {
     const id = p.audio[c]

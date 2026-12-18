@@ -1,6 +1,6 @@
 import React from 'react'
 import { create } from 'zustand'
-import { Button, Tooltip } from '@mantine/core'
+import { Button, Switch, Tooltip } from '@mantine/core'
 import {
   IconList, IconChartBar, IconSettings,
   IconPlayerPlayFilled, IconClock, IconVolume, IconVolumeOff, IconChevronDown, IconChevronUp,
@@ -8,6 +8,8 @@ import {
 } from '@tabler/icons-react'
 import s from './App.module.css'
 
+import BracketView from './BracketView'
+import { stageName } from './tournament'
 import FilmList from './FilmList'
 import { distribution, useFilms } from './films'
 
@@ -41,25 +43,27 @@ function Navigation({ locked = false }: { locked?: boolean }) {
   </nav>
 }
 
-const Participants = React.memo(function Participants({ locked }: { locked: boolean }) {
-  const { films, weighted } = useFilms()
+const Participants = React.memo(function Participants({ locked, films, weighted, elimination, draw }:
+  Pick<Spin,'films'|'weighted'|'elimination'|'draw'> & { locked:boolean }) {
   const { active, chance } = distribution(films, weighted)
   const folded = useUI(state => state.folded)
   const chances = useAppearance(state => state.theme.chances)
   return <aside className={s.list}>
     <button className={s.toggleList} onClick={()=>useUI.setState({folded:!folded})}
       aria-expanded={!folded} aria-controls="participants">
-      Участники <small>{active.length}</small>
+      {draw ? 'Турнирная сетка' : <>Участники <small>{active.length}</small></>}
       {folded?<IconChevronDown aria-hidden size={19}/>:<IconChevronUp aria-hidden size={19}/>}
     </button>
     <div id="participants" hidden={folded}>
-      {chances && active.length > 0 && <p className={s.rule}>{weighted ? 'С учётом весов' : 'Равные шансы'}</p>}
+      {draw ? <BracketView draw={draw}/> : <>
+      {chances && active.length > 0 && <p className={s.rule}>{elimination ? 'Шансы на победу' : weighted ? 'С учётом весов' : 'Равные шансы'}</p>}
       <ol className={s.participantRows}>{active.map((film,index) => <li key={film.id} className={s.row}
         style={{background:'linear-gradient(95deg,#20232b 55%,'+film.color+'38)'}}>
         <small className={s.number}>{index+1}</small><i style={{background:film.color}}/><div className={s.title} title={film.title}>{film.title}</div>
         {chances && <span className={s.weight} title={'Вес · '+film.weight}>{String(film.weight).replace('.', ',')}</span>}
         {chances && <b>{chance(film)}</b>}
       </li>)}</ol>{!active.length && <small>{films.length ? 'Все фильмы временно исключены' : 'Добавьте фильмы в список'}</small>}
+      </>}
       <button disabled={locked} className={s.edit} onClick={()=>useUI.setState({wheel:false})}>
         <IconList size={18}/>К списку фильмов</button>
     </div>
@@ -70,14 +74,28 @@ function Winner({ spin }: { spin: Spin }) {
   const chances = useAppearance(state => state.theme.chances)
   const { winner, sectors, options, start, confirm } = spin
   if (!winner) return null
+  if (spin.pending) return <section className={s.winner} aria-label="Результат раунда">
+    <div role="status" aria-atomic="true">
+      {spin.draw ? <div className={s.caption}>Победитель пары</div> :
+        <div className={s.outLabel}>Раунд {spin.removed.length+1} · Выбывает</div>}
+      <h2 title={winner.film.title}>{winner.film.title}</h2>
+    </div>
+    <div className={s.actions}>
+      {spin.countdown !== undefined ? <button className={spin.draw ? undefined : s.advance} onClick={()=>spin.setAutomatic(false)}>
+        Остановить авто · {spin.countdown} с
+      </button> : <button className={s.advance} onClick={spin.advance}>
+        {spin.draw ? 'Следующая пара' : spin.films.length === 2 ? 'Показать победителя' : 'Убрать с колеса'}
+      </button>}
+    </div>
+  </section>
   return <section className={s.winner} aria-label="Результат вращения">
     <div role="status" aria-atomic="true">
-      <div className={s.caption}>Победитель{chances && ' · ' + winner.chance}</div>
+      <div className={s.caption}>{spin.draw ? 'Победитель турнира' : 'Победитель'}{chances && spin.mode === 'normal' && ' · ' + winner.chance}</div>
       <h2 title={winner.film.title}>{winner.film.title}</h2>
     </div>
     <div className={s.actions}>
       <button onClick={confirm}>Подтвердить</button>
-      {sectors.length > 1 && <>
+      {!spin.draw && sectors.length > 1 && <>
         <button disabled={!!options.error} onClick={() => start()}>Ещё раз</button>
         <button disabled={!!options.error} onClick={() => start(true)}>Исключить и повторить</button>
       </>}
@@ -159,6 +177,9 @@ function Controls({ spin }: { spin: Spin }) {
   const { settings, error, warning } = spin.options
   const duration = running ? spin.duration : settings.random
     ? settings.min + '–' + settings.max : settings.fixed
+  const next = spin.pending ? (spin.draw ? 'Следующая пара' : spin.films.length === 2 ? 'Показать победителя' : 'Убрать с колеса')
+    : spin.finished ? 'Новая игра' : spin.elimination && spin.removed.length ? 'Следующий раунд'
+    : sectors.length === 1 ? 'Показать результат' : winner ? 'Крутить ещё раз' : 'Крутить'
   return <aside className={s.controls}>
     <div className={s.heading}>Управление
       <button className={s.speaker} title={muteLabel} aria-label={muteLabel}
@@ -167,16 +188,57 @@ function Controls({ spin }: { spin: Spin }) {
       </button>
     </div>
     <div role="status" aria-atomic="true">
-      {winner && spin.confirmed && <div className={s.result} style={{borderLeftColor:winner.film.color}}>
-        <small>Победитель{chances && ' · ' + winner.chance}</small>
+      {winner && !spin.pending && <div className={s.result} style={{borderLeftColor:winner.film.color}}>
+        <small>{spin.draw ? 'Победитель турнира' : 'Победитель'}{chances && spin.mode === 'normal' && ' · ' + winner.chance}</small>
         <strong>{winner.film.title}</strong>
       </div>}
     </div>
-    <Button fullWidth className={s.primary} size="lg" disabled={running || !sectors.length || !!spin.options.error}
-      onClick={() => start()} leftSection={<IconPlayerPlayFilled size={18}/>}>
-      {running ? 'Вращение…' : sectors.length === 1 ? 'Показать результат' : winner ? 'Крутить ещё раз' : 'Крутить'}
+    {spin.mode !== 'normal' && <div className={s.round}>
+      {spin.draw ? <>
+        <b>{spin.finished ? 'Турнир завершён' : stageName(spin.draw.rounds[spin.draw.stage].length)}</b>
+        <span>Пара {spin.draw.index+1} / {spin.draw.rounds[spin.draw.stage].length}</span>
+        {spin.films.map(f=><div key={f.id} className={s.seed}>
+          <i style={{background:f.color}}/><span title={f.title}>{f.title}</span>
+          {chances && <b>{sectors.find(x=>x.film.id===f.id)?.chance}</b>}
+        </div>)}
+        {!spin.inSession && spin.films.length>1 && <button className={s.redraw} onClick={()=>spin.reset()}>Новая жеребьёвка</button>}
+      </> : <>
+      <b>{spin.finished ? 'Игра завершена' : spin.films.length > 1 ? 'Раунд '+(spin.removed.length+1) : 'Выбывание'}</b>
+      <span>В игре · {spin.films.length}</span>
+      {!spin.finished && spin.films.length > 1 && <small>Чем больше сектор, тем выше риск выбывания.</small>}
+      </>}
+      {!spin.finished && spin.films.length > 1 && <>
+        <div className={s.autoRow}>
+          <label htmlFor="auto-rounds">Автораунды</label>
+          <Switch id="auto-rounds" checked={spin.automatic} color="var(--accent)"
+            onChange={event=>spin.setAutomatic(event.currentTarget.checked)}/>
+        </div>
+        {spin.automatic && <>
+          <div className={s.autoRow}>
+            <label htmlFor="round-delay">Пауза между раундами</label>
+            <b>{spin.pause} с</b>
+          </div>
+          <input className={s.track} type="range" id="round-delay" min={1} max={30}
+            value={spin.pause} aria-valuetext={spin.pause+' с'}
+            onChange={event=>spin.setPause(event.currentTarget.valueAsNumber)}/>
+          {spin.countdown !== undefined && <small className={s.countdown}>
+            {spin.draw ? 'Следующая пара' : spin.films.length === 2 ? 'Победитель' : 'Следующий раунд'} через {spin.countdown} с
+          </small>}
+        </>}
+      </>}
+      {spin.removed.length > 0 && <details>
+        <summary>Выбыли · {spin.removed.length}</summary>
+        <ol>{spin.removed.map(f=><li key={f.id}>{f.title}</li>)}</ol>
+      </details>}
+    </div>}
+    <Button fullWidth className={s.primary} size="lg" disabled={running || !sectors.length || (!spin.pending && !spin.finished && !!spin.options.error)}
+      onClick={() => spin.pending ? spin.advance() : spin.finished ? spin.reset() : start()} leftSection={<IconPlayerPlayFilled size={18}/>}>
+      {running ? 'Вращение…' : spin.countdown !== undefined ? (spin.draw ? 'Следующая пара' : spin.films.length === 2 ? 'Показать победителя' : 'Крутить сейчас') : next}
     </Button>
-    {winner && spin.confirmed && sectors.length > 1 && <button className={s.edit} disabled={!!spin.options.error} onClick={() => start(true)}>
+    {spin.inSession && !spin.finished && <button className={s.edit} disabled={running} onClick={()=>spin.reset()}>
+      Сбросить игру
+    </button>}
+    {!spin.draw && winner && spin.confirmed && sectors.length > 1 && <button className={s.edit} disabled={!!spin.options.error} onClick={() => start(true)}>
       Исключить и повторить
     </button>}
     <div className={s.sections}>
@@ -187,8 +249,12 @@ function Controls({ spin }: { spin: Spin }) {
     </Section>
     {error && <div id="timing-error" role="alert">{error}</div>}
     {warning && <div role="alert">{warning}</div>}
-    <Section title="Режим" icon={<IconWheel size={18} aria-hidden/>} value="Обычный">
-    <div className={s.modes}><b>Обычный</b><span>Выбывание</span><span>Турнир</span></div>
+    <Section title="Режим" icon={<IconWheel size={18} aria-hidden/>} value={spin.draw ? 'Турнир' : spin.elimination ? 'Выбывание' : 'Обычный'}>
+    <div className={s.modes}>
+      <button disabled={running} aria-pressed={spin.mode==='normal'} onClick={()=>spin.mode!=='normal' && spin.reset('normal')}>Обычный</button>
+      <button disabled={running} aria-pressed={spin.elimination} onClick={()=>!spin.elimination && spin.reset('elimination')}>Выбывание</button>
+      <button disabled={running} aria-pressed={!!spin.draw} onClick={()=>!spin.draw && spin.reset('tournament')}>Турнир</button>
+    </div>
     <label className={s.label} htmlFor="split">Разделение секторов
       <span>{spin.options.settings.split ? 'до ×' + (spin.options.settings.split + 1) : 'Выкл.'}</span>
     </label>
@@ -215,7 +281,7 @@ function WheelScreen() {
   }, [quickStart, spin.start])
   const warning = useFilms(state => state.warning)
   return <>
-    <Navigation locked={spin.running}/>
+    <Navigation locked={spin.running || (spin.inSession && !spin.finished)}/>
     <main>
       <header><h1>Колесо</h1></header>
       {warning && <p role="alert">{warning}</p>}
@@ -223,7 +289,8 @@ function WheelScreen() {
         <Wheel spin={spin}/>
         <div className={s.sidebar}>
           <Controls spin={spin}/>
-          <Participants locked={spin.running}/>
+          <Participants draw={spin.draw} films={spin.films} weighted={spin.weighted} elimination={spin.elimination}
+            locked={spin.running || (spin.inSession && !spin.finished)}/>
         </div>
       </div>
     </main>

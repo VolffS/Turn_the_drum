@@ -88,7 +88,7 @@
 .aside nav small {font-weight:800;letter-spacing:1px}
 .presets {margin-top:auto}
 .presets form {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:12px 0;padding:12px 0;border-top:1px solid #343943}
-.presets button:disabled {opacity:.5;cursor:default}
+.page .clear:disabled,.presets button:disabled {opacity:.5;cursor:default}
 .presets small {overflow-wrap:anywhere}
 .presets form input[type=text],.presets select {min-width:0;box-sizing:border-box;width:100%;padding:9px;color:inherit;background:#262a34;border:1px solid #393f4e;border-radius:7px;margin-bottom:12px;font:inherit}
 .presets form input[type=text] {margin:0}

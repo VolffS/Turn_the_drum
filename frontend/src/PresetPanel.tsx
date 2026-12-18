@@ -1,13 +1,17 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSound } from './wheelAudio'
-import { IconDownload, IconUpload } from '@tabler/icons-react'
+import { IconDownload, IconUpload, IconRefresh } from '@tabler/icons-react'
 import { defaults, useAppearance } from './appearance'
 import { useTrack } from './audioLibrary'
 import { storage } from './storage'
-import { apply, capture, differs, download, unpack, type Preset } from './presets'
+import { apply, appearanceDiffers, resolveTheme, capture, differs, download, unpack, type Preset } from './presets'
 import s from './Appearance.module.css'
 
-export default function Presets() {
+function builtin(value:string) {
+  return value === 'stars' ? {...defaults,background:'stars' as const,accent:'#a07be9',center:1} : defaults
+}
+
+export default function Presets({clearDraft}:{clearDraft:()=>void}) {
   const [items,setItems] = useState<Preset[]>()
   const [selection,select] = useState('')
   const [name,setName] = useState('')
@@ -22,6 +26,8 @@ export default function Presets() {
   const choices = useTrack(state => state.selected)
   const loading = useTrack(state => state.busy)
   const selected = items?.find(p => 'saved:'+p.name === selection)
+  const canReset = useMemo(()=>Boolean(selection) &&
+    appearanceDiffers(theme,selected?.theme ?? builtin(selection)),[theme,selection,selected])
   const disabled = busy || loading || !items
 
   useEffect(() => {
@@ -97,13 +103,13 @@ export default function Presets() {
         return 'Применён «'+preset.name+'»'
       }
       const {theme,change} = useAppearance.getState()
-      change({...defaults,photo:theme.photo,image:theme.image,
-        ...(value==='stars' ? {background:'stars' as const,accent:'#a07be9',center:1} : {})})
+      change({...builtin(value),photo:theme.photo,image:theme.image})
       return 'Оформление применено'
     })
   }
 
-  return <section className={s.presets} aria-busy={busy}>
+  return <>
+  <section className={s.presets} aria-busy={busy}>
     <h3>Пресеты</h3>
     <select aria-label="Пресет" disabled={disabled} value={selection}
       onChange={e=>choose(e.target.value)}>
@@ -160,4 +166,13 @@ export default function Presets() {
     </small>}
     <small>Экспорт {selected ? 'выбранного пресета' : 'текущих настроек'} с изображениями и звуками. Импорт сразу применяет настройки.</small>
   </section>
+  <button className={s.clear} disabled={disabled || !canReset} onClick={()=>run(async()=>{
+    const target = selected ? resolveTheme(selected) : builtin(selection)
+    clearDraft()
+    useAppearance.getState().change({...target,photo:target.photo || theme.photo,image:target.image || theme.image})
+    return 'Оформление восстановлено'
+  })}>
+    <IconRefresh size={16}/>Сбросить оформление
+  </button>
+  </>
 }

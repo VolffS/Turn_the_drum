@@ -24,13 +24,19 @@ export function parseTitles(text: string, films: Film[]) {
   return { titles, duplicates }
 }
 
-export function distribution(films: Film[], weighted: boolean) {
+export function distribution(films: Film[], weighted: boolean, elimination = false) {
   const active = films.filter(f => f.enabled)
   // Масштабируем веса до суммирования, чтобы не переполнить Number.
   const max = weighted ? active.reduce((m, f) => Math.max(m, f.weight), 0) : 1
   const share = (film: Film) => weighted ? film.weight / max : 1
   const total = active.reduce((sum, film) => sum + share(film), 0)
-  const probability = (film: Film) => film.enabled && total ? share(film) / total : 0
+  // Removing j with probability (1-p_j)/(n-1) leaves each survivor i with
+  // conditional win chance p_i/(1-p_j). Summing over j != i gives p_i.
+  const probability = (film: Film) => {
+    if (!film.enabled || !total) return 0
+    const p = share(film) / total
+    return elimination && active.length > 1 ? (1-p)/(active.length-1) : p
+  }
   return {
     active,
     probability,

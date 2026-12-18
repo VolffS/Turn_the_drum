@@ -3,8 +3,8 @@ import { distribution, type Film } from './films'
 export const turn = Math.PI * 2
 
 
-export function layout(films: Film[], weighted: boolean, split: number) {
-  const { active, probability, chance } = distribution(films, weighted)
+export function layout(films: Film[], weighted: boolean, split: number, elimination = false) {
+  const { active, probability, chance } = distribution(films, weighted, elimination)
   if (!active.length) return []
   const largest = active.reduce((max, film) => Math.max(max, probability(film)), 0)
   // Разносим копии по кругу, сохраняя исходный номер и суммарный угол фильма.
@@ -38,8 +38,8 @@ function randomUnit() {
   return ((a >>> 11) * 2 ** 32 + b) / 2 ** 53
 }
 
-export function choose(films: Film[], weighted: boolean) {
-  const { active, probability } = distribution(films, weighted)
+export function choose(films: Film[], weighted: boolean, elimination = false) {
+  const { active, probability } = distribution(films, weighted, elimination)
   if (active.length < 2) return active[0]
   const sample = randomUnit()
   let cumulative = 0

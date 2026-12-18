@@ -6,8 +6,8 @@ import Presets from './PresetPanel'
 import SoundSettings from './SoundSettings'
 import { ColorInput, Switch } from '@mantine/core'
 import { IconPalette, IconPlus, IconCheck, IconWheel, IconMovie, IconSparkles,
-  IconDice5, IconPhoto, IconBan, IconRefresh, IconX, IconMusic, IconDatabase } from '@tabler/icons-react'
-import { defaults, prepareImage, useAppearance } from './appearance'
+  IconDice5, IconPhoto, IconBan, IconX, IconMusic, IconDatabase } from '@tabler/icons-react'
+import { prepareImage, useAppearance } from './appearance'
 import s from './Appearance.module.css'
 
 export const icons = [IconMovie, IconSparkles, IconDice5, IconPhoto, IconBan, IconPhoto]
@@ -155,9 +155,7 @@ export default function SettingsPage() {
         <a href="#storage"><IconDatabase size={18}/>Хранилище</a>
       </nav>
 
-      <Presets/>
-      <button className={s.clear} onClick={() => {setDraft(undefined);change({...defaults, photo:theme.photo, image:theme.image})}}>
-        <IconRefresh size={16}/>Сбросить оформление</button>
+      <Presets clearDraft={()=>setDraft(undefined)}/>
     </aside>
   </div>
 }
