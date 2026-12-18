@@ -2,6 +2,7 @@ export type ServerCapabilities = {
   deployment: 'self-hosted' | 'public'
   access: 'denied' | 'shared' | 'personal'
   storageAvailable: boolean
+  mediaLimitBytes?: number
 }
 
 // Static builds have no endpoint. Never probe an unrelated host on GitHub Pages.

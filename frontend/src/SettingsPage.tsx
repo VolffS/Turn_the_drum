@@ -1,10 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { getServerCapabilities } from './storage/capabilities'
+import { confirmRemoval } from './presets'
+import React, { useRef, useState } from 'react'
+import { StorageSettings } from './StorageSettings'
+import { checkAddition, imageBytes } from './storage/quota'
+import Presets from './PresetPanel'
 import SoundSettings from './SoundSettings'
 import { ColorInput, Switch } from '@mantine/core'
 import { IconPalette, IconPlus, IconCheck, IconWheel, IconMovie, IconSparkles,
-  IconDice5, IconPhoto, IconBan, IconUpload, IconDownload, IconRefresh, IconX, IconMusic } from '@tabler/icons-react'
-import { defaults, parseAppearance, prepareImage, useAppearance } from './appearance'
+  IconDice5, IconPhoto, IconBan, IconRefresh, IconX, IconMusic, IconDatabase } from '@tabler/icons-react'
+import { defaults, prepareImage, useAppearance } from './appearance'
 import s from './Appearance.module.css'
 
 export const icons = [IconMovie, IconSparkles, IconDice5, IconPhoto, IconBan, IconPhoto]
@@ -27,12 +30,19 @@ function Upload({ center = false }: { center?: boolean }) {
       setBusy(true)
       setError('')
       try {
-        const free = 5 - useAppearance.getState()[center ? 'centers' : 'backgrounds'].length
-        if (files.length > free) throw new Error('Свободных мест в галерее: ' + free + ' из 5. Выберите меньше файлов или удалите лишнее.')
+        const existing = new Set(useAppearance.getState()[center ? 'centers' : 'backgrounds'])
+        const additions: string[] = []
+        let bytes = 0
+        let data = ''
         for (const file of files) {
-          const data = await prepareImage(file, center)
-          change(center ? { image:data, center:5 } : { photo:data, background:'custom' })
+          data = await prepareImage(file, center)
+          if (existing.has(data)) continue
+          bytes += imageBytes(data)
+          checkAddition(bytes)
+          existing.add(data)
+          additions.push(data)
         }
+        change(center ? { image:data, center:5 } : { photo:data, background:'custom' },additions)
       } catch (e) {
         setError(e instanceof Error && !(e instanceof DOMException) ? e.message : 'Не удалось прочитать изображение.')
       } finally { setBusy(false) }
@@ -46,18 +56,20 @@ function Gallery({ center = false }: { center?: boolean }) {
   const items = center ? centers : backgrounds
   const selected = center ? theme.center === 5 && theme.image : theme.background === 'custom' && theme.photo
   return <div className={s.gallery}>
-    <small>{center ? 'Мои изображения' : 'Мои фоны'} · {items.length}/5</small>
+    <small>{center ? 'Мои изображения' : 'Мои фоны'} · {items.length}</small>
     {items.length > 0 && <div className={s.thumbs} data-center={center}>
       {items.map((src,i) => {
         const name = (center ? 'Изображение ' : 'Фон ') + (i+1)
         return <div key={i}>
           <button aria-pressed={src === selected} aria-label={name} title={name}
             onClick={() => change(center ? {image:src,center:5} : {photo:src,background:'custom'})}>
-            <img src={src} alt=""/>
+            <img src={src} alt="" loading="lazy"/>
             {src === selected && <IconCheck size={16}/>}
           </button>
           <button className={s.delete} title="Удалить" aria-label={'Удалить: '+name}
-            onClick={() => remove(center,src)}><IconX size={14}/></button>
+            onClick={async () => {
+              if (await confirmRemoval({field:center ? 'image' : 'photo',src})) remove(center,src)
+            }}><IconX size={14}/></button>
         </div>
       })}
     </div>}
@@ -77,75 +89,6 @@ export function CenterPicker() {
     <Upload center/>
     <Gallery center/>
   </div>
-}
-
-function Presets() {
-  const { theme, change } = useAppearance()
-  const input = useRef<HTMLInputElement>(null)
-  const [message,setMessage] = useState('')
-  function download() {
-    const preset = { ...theme, photo:theme.background === 'custom' ? theme.photo : '',
-      image:theme.center === 5 ? theme.image : '' }
-    const url = URL.createObjectURL(new Blob([JSON.stringify(preset)], {type:'application/json'}))
-    const link = document.createElement('a')
-    link.download = 'turn-the-drum-theme.json'
-    link.href = url
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-  return <section className={s.presets}>
-    <h3>Пресеты</h3>
-    <select aria-label="Применить пресет" value="" onChange={event => {
-      const night = event.target.value === 'stars'
-      change({ ...defaults, photo:theme.photo, image:theme.image,
-        ...(night ? {background:'stars' as const, accent:colors[5], center:1} : {}) })
-      setMessage(night ? 'Применён «Космос»' : 'Применён «Классический»')
-    }}>
-      <option disabled value="">Выбрать оформление</option>
-      <option value="plain">Классический</option><option value="stars">Космос</option>
-    </select>
-    <div>
-      <button onClick={download}><IconDownload size={16}/>Экспорт</button>
-      <button onClick={() => input.current?.click()}><IconUpload size={16}/>Импорт</button>
-    </div>
-    <input type="file" hidden ref={input} accept=".json" onChange={async event => {
-      const file = event.target.files?.[0]
-      event.target.value = ''
-      if (!file) return
-      try {
-        if (file.size > 28000000) throw new Error()
-        const preset = parseAppearance(await file.text())
-        for (const src of [preset.image, preset.photo]) {
-          if (!src) continue
-          const img = new Image()
-          img.src = src
-          await img.decode()
-          if (Math.max(img.width,img.height) > (src.startsWith('data:image/gif') ? 4096 : 1920)) throw new Error()
-        }
-        change(preset)
-        setMessage('Оформление импортировано')
-      } catch (e) { setMessage(e instanceof Error && e.message.startsWith('В галерее') ? e.message :
-        'Не удалось прочитать пресет. Выберите JSON оформления Turn the Drum.') }
-    }}/>
-    <small>В файл входят только выбранные фон и изображение центра.</small>
-    <small role="status">{message}</small>
-  </section>
-}
-
-function StorageStatus() {
-  const [status, setStatus] = useState('')
-  useEffect(() => {
-    if (!document.querySelector('meta[name="drum-api"]')) return
-    let active = true
-    void getServerCapabilities().then(info => {
-      if (!active) return
-      if (!info) setStatus('Нет связи с сервером')
-      else if (!info.storageAvailable) setStatus('Серверное хранение пока не подключено')
-      else setStatus(info.access === 'denied' ? 'Нет доступа к серверным данным' : 'Серверное хранение доступно')
-    })
-    return () => { active = false }
-  }, [])
-  return status ? <div role="status">Данные хранятся в браузере.<br/><small>{status}</small></div> : null
 }
 
 export default function SettingsPage() {
@@ -201,6 +144,7 @@ export default function SettingsPage() {
         </div>
       </section>
       <SoundSettings/>
+      <StorageSettings/>
     </div>
     <aside className={s.aside}>
       <nav aria-label="Разделы настроек">
@@ -208,8 +152,9 @@ export default function SettingsPage() {
         <a href="#appearance"><IconPalette size={18}/>Внешний вид</a>
         <a href="#wheel-style"><IconWheel size={18}/>Колесо</a>
         <a href="#sound"><IconMusic size={18}/>Звук</a>
+        <a href="#storage"><IconDatabase size={18}/>Хранилище</a>
       </nav>
-      <StorageStatus/>
+
       <Presets/>
       <button className={s.clear} onClick={() => {setDraft(undefined);change({...defaults, photo:theme.photo, image:theme.image})}}>
         <IconRefresh size={16}/>Сбросить оформление</button>

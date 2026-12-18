@@ -1,6 +1,7 @@
 import type { DevicePreferences, Preferences, StorageAdapter } from './types'
 import { lists } from './lists'
 import { getAppearance, saveAppearance, getTracks, saveTracks } from './media'
+import { server } from './server'
 
 export type { FilmList, StorageContext, StorageAdapter } from './types'
 export { MigrationError } from './lists'
@@ -38,6 +39,9 @@ const browser: StorageAdapter = {
   },
 }
 
-// У статической сборки есть только браузерный адаптер. Чужой выбор не перезаписываем.
-const adapters: Partial<Record<DevicePreferences['mode'], StorageAdapter>> = { browser }
-export const storage = adapters[getDevicePreferences().mode] ?? browser
+// Адаптер не меняется внутри вкладки до полной перезагрузки состояния.
+export const storage = getDevicePreferences().mode === 'server' ? server : browser
+export function switchMode(mode: 'browser' | 'server') {
+  saveDevicePreferences({ ...getDevicePreferences(), mode })
+  location.reload()
+}

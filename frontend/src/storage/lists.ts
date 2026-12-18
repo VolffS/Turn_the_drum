@@ -4,7 +4,7 @@ import { newId } from '../id'
 
 const key = 'turn-the-drum.lists.v1'
 const legacyKey = 'turn-the-drum.films.v1'
-type Catalog = { schemaVersion: 1; activeListId: string; lists: FilmList[] }
+export type Catalog = { schemaVersion: 1; activeListId: string; lists: FilmList[] }
 
 function checkFilms({ films, weighted }: Pick<FilmList, 'films' | 'weighted'>) {
   const ids = new Set<string>()
@@ -17,7 +17,7 @@ function checkFilms({ films, weighted }: Pick<FilmList, 'films' | 'weighted'>) {
   })) throw new Error('Повреждены данные фильмов')
 }
 
-function checkCatalog(data: Catalog) {
+export function checkCatalog(data: Catalog) {
   if (data.schemaVersion !== 1 || !Array.isArray(data.lists)) throw new Error('Неизвестный формат списков')
   const ids = new Set<string>()
   for (const list of data.lists) {

@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { deployment, storageAccess } from './policy.js'
+import { initializeStorage, handleStorage, mediaLimitBytes } from './storage.js'
 
 const policy = deployment(process.env)
 const apiOnly = process.argv.includes('--api-only')
@@ -20,6 +21,25 @@ if (!apiOnly) {
   }
 }
 
+let storageAvailable = false
+if (storageAccess(policy) === 'shared') {
+  try {
+    await initializeStorage()
+    storageAvailable = true
+  } catch (error) { console.error('Нет доступа к data/shared', error.code) }
+}
+
+function sameSite(req) {
+  const authority = req.headers.host
+  const allowed = new Set([host, req.socket.localAddress, 'localhost'])
+  try {
+    if (!allowed.has(new URL('http://' + authority).hostname)) return false
+    if (req.headers.origin && new URL(req.headers.origin).host !== authority) return false
+    return req.headers['x-drum-storage'] === '1' &&
+      (!req.headers['sec-fetch-site'] || req.headers['sec-fetch-site'] === 'same-origin')
+  } catch { return false }
+}
+
 const server = createServer(async (req, res) => {
   const path = req.url.split('?')[0]
   function send(status, type, body) {
@@ -27,13 +47,15 @@ const server = createServer(async (req, res) => {
     res.end(req.method === 'HEAD' ? undefined : body)
   }
   if (path.startsWith('/api/') && path !== '/api/capabilities') {
-    // No storage routes in V0.8.2. Never fall through to the static files.
-    return send(storageAccess(policy) === 'denied' ? 403 : 404, 'text/plain', 'Unavailable')
+    if (storageAccess(policy) !== 'shared' || !sameSite(req)) return send(403,'text/plain','Denied')
+    if (!storageAvailable) return send(503,'text/plain','Unavailable')
+    return handleStorage(req,path,send)
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain', 'Method not allowed')
   if (path === '/api/capabilities') {
     return send(200, 'application/json', JSON.stringify({
-      deployment:policy.mode, access:storageAccess(policy), storageAvailable:false,
+      deployment:policy.mode, access:storageAccess(policy), storageAvailable,
+      mediaLimitBytes: storageAvailable ? mediaLimitBytes : undefined,
     }))
   }
   if (index && (path === '/' || path === '/index.html')) return send(200, 'text/html; charset=utf-8', index)

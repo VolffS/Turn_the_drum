@@ -1,12 +1,15 @@
 import { create } from 'zustand'
 import { storage } from './storage'
+import { checkAddition, galleryBytes, MediaLimitError } from './storage/quota'
 import { defaults, validImage, type Appearance, type Saved } from './appearanceFormat'
 export { defaults, parseAppearance, type Appearance } from './appearanceFormat'
 
 let pending = Promise.resolve()
+export function flushAppearance() { return pending }
 function save({ theme, backgrounds, centers }: Saved) {
   pending = pending.then(() => storage.saveAppearance({ theme, backgrounds, centers }))
-    .catch(() => { useAppearance.setState({ warning:'Оформление изменено только в этой вкладке.' }) })
+    .catch(error => { useAppearance.setState({ warning:error instanceof MediaLimitError ?
+      error.message : 'Оформление изменено только в этой вкладке.' }) })
 }
 
 export async function restoreAppearance() {
@@ -20,20 +23,21 @@ export async function restoreAppearance() {
 
 export const useAppearance = create<Saved & {
   warning: string
-  change: (patch: Partial<Appearance>) => void
+  change: (patch: Partial<Appearance>, additions?: string[]) => void
   remove: (center: boolean, src: string) => void
 }>((set, get) => ({
   theme: defaults, backgrounds:[], centers:[], warning: '',
-  change(patch) {
+  change(patch, additions = []) {
     const prev = get()
     const theme = { ...prev.theme, ...patch }
-    const include = (list: string[], src: string) => {
-      if (!src || list.includes(src)) return list
-      if (list.length >= 5) throw new Error('В галерее уже пять изображений. Удалите одно, чтобы добавить новое.')
-      return [...list,src]
+    const include = (list: string[], src: string, extra?: string[]) => {
+      if (!extra?.length && (!src || list.includes(src))) return list
+      return [...new Set([...list,...(extra ?? []),src].filter(Boolean))]
     }
-    const backgrounds = include(prev.backgrounds, theme.photo)
-    const centers = include(prev.centers, theme.image)
+    const backgrounds = include(prev.backgrounds, theme.photo, patch.photo ? additions : undefined)
+    const centers = include(prev.centers, theme.image, patch.image ? additions : undefined)
+    if (backgrounds !== prev.backgrounds || centers !== prev.centers)
+      checkAddition(galleryBytes({backgrounds,centers}) - galleryBytes(prev))
     set({ theme, backgrounds, centers, warning:'' })
     save(get())
   },

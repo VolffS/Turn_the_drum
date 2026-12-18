@@ -28,6 +28,13 @@ export async function restoreSpinSettings() {
   } catch { readError = 'Не удалось прочитать настройки колеса. Сохранение отключено.' }
 }
 
+export function currentSpin() { return savedSettings }
+export async function applySpin(value: Settings) {
+  if (readError) throw new Error(readError)
+  await storage.saveSettings('spin', value)
+  savedSettings = value
+}
+
 export function useSpinSettings() {
   const [settings, setSettings] = useState(savedSettings)
   const [warning, setWarning] = useState(readError)

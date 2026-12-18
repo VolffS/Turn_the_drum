@@ -7,7 +7,10 @@ export default defineConfig(({ mode, command }) => {
     server: {
       host: '127.0.0.1',
       fs: { allow: ['.', '../node_modules'] },
-      proxy: full ? { '/api/capabilities': 'http://127.0.0.1:3000' } : undefined,
+      // Keep the browser-facing Host for the backend's Origin check on writes.
+      proxy: full ? {
+        '/api/': { target: 'http://127.0.0.1:3000', changeOrigin: false },
+      } : undefined,
     },
     plugins: full ? [{
       name:'drum-dev-api',

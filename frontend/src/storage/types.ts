@@ -2,7 +2,7 @@ import type { Film } from '../films'
 import type { Settings } from '../spinSettings'
 import type { Levels } from '../wheelAudio'
 import type { Saved } from '../appearanceFormat'
-import type { Channel, Libraries, Library } from '../audioLibrary'
+import type { AudioLibrary } from '../audioFiles'
 
 export type StorageContext = {
   mode: 'browser' | 'server' | 'external'
@@ -20,7 +20,7 @@ export type FilmList = {
   weighted: boolean
   films: Film[]
 }
-export type Preferences = { spin: Settings; sound: Levels }
+export type Preferences = { presets: { items: import('../presets').Preset[] }; spin: Settings; sound: Levels }
 
 export interface StorageAdapter {
   readonly context: StorageContext
@@ -29,10 +29,10 @@ export interface StorageAdapter {
   saveList(list: FilmList): Promise<void>
   selectList(id: string): Promise<void>
   deleteList(id: string): Promise<void>
-  getSettings<K extends keyof Preferences>(group: K): Promise<Preferences[K] | undefined>
+  getSettings<K extends keyof Preferences>(group: K, options?: { readonly: boolean }): Promise<Preferences[K] | undefined>
   saveSettings<K extends keyof Preferences>(group: K, value: Preferences[K]): Promise<void>
   getAppearance(): Promise<Saved | undefined>
   saveAppearance(value: Saved): Promise<void>
-  getTracks(): Promise<Libraries>
-  saveTracks(channel: Channel, value: Library): Promise<void>
+  getTracks(): Promise<AudioLibrary>
+  saveTracks(value: AudioLibrary): Promise<void>
 }

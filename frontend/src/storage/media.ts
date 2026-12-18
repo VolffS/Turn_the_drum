@@ -1,5 +1,6 @@
 import { parseAppearance, validImage, type Appearance, type Saved } from '../appearanceFormat'
-import type { Libraries, Library } from '../audioLibrary'
+import { channels, emptyAudio, includeFile, type AudioLibrary } from '../audioFiles'
+import { browserLimit, galleryBytes, MediaLimitError } from './quota'
 
 async function transaction<T>(name: string, table: string, mode: IDBTransactionMode,
   run: (store: IDBObjectStore) => () => T): Promise<T> {
@@ -30,6 +31,43 @@ let previous: Saved | undefined
 let appearanceReady = false
 let tracksReady = false
 
+// Две базы IndexedDB делят одну квоту. Повторно проверяем объём под блокировкой
+// между вкладками, включая старые записи, где размер ещё не был сохранён.
+type Usage = { images:number; audio:number }
+const fileBytes = (files:File[]) => files.reduce((total,file) => total + file.size,0)
+async function persistedUsage(): Promise<Usage> {
+  const images = await transaction('media','appearance','readonly',store => {
+    const bytes = store.get('bytes')
+    let backgrounds: IDBRequest, centers: IDBRequest
+    bytes.onsuccess = () => {
+      if (bytes.result !== undefined) return
+      backgrounds = store.get('backgrounds')
+      centers = store.get('centers')
+    }
+    return () => bytes.result ?? galleryBytes({backgrounds:backgrounds.result ?? [], centers:centers.result ?? []})
+  })
+  return transaction('audio','tracks','readonly',store => {
+    const shared = store.get('shared')
+    const legacy = store.get('spin')
+    const old = channels.map(c=>store.get(c))
+    return () => ({
+      images, audio:shared.result ? fileBytes(shared.result.files) :
+        old.reduce((sum,r)=>sum+fileBytes(r.result?.files ?? []),old[0].result ? 0 : legacy.result?.size ?? 0),
+    })
+  })
+}
+
+function withSpace(group:keyof Usage, bytes:number, write:() => Promise<void>) {
+  async function commit() {
+    const usage = await persistedUsage()
+    const total = Object.values(usage).reduce((sum,value) => sum + value,0)
+    if (bytes > usage[group] && total - usage[group] + bytes > browserLimit)
+      throw new MediaLimitError('Место в медиатеке занято. Обновите страницу и освободите место.')
+    await write()
+  }
+  return navigator.locks ? navigator.locks.request('turn-the-drum-media',commit) : commit()
+}
+
 export async function getAppearance(): Promise<Saved | undefined> {
   appearanceReady = false
   previous = await transaction('media', 'appearance', 'readonly', store => {
@@ -41,7 +79,7 @@ export async function getAppearance(): Promise<Saved | undefined> {
       const bg: string[] = backgrounds.result
       const hub: string[] = centers.result
       for (const items of [bg, hub]) {
-        if (!Array.isArray(items) || items.length > 5 || !items.every(src => src && validImage(src)))
+        if (!Array.isArray(items) || !items.every(src => src && validImage(src)))
           throw new Error('Повреждена галерея')
       }
       const saved: Omit<Appearance,'photo'|'image'> & {photo:number; image:number} = theme.result
@@ -71,44 +109,69 @@ export async function getAppearance(): Promise<Saved | undefined> {
 
 export async function saveAppearance({ theme, backgrounds, centers }: Saved) {
   if (!appearanceReady) throw new Error('Хранилище оформления недоступно')
-  await transaction('media', 'appearance', 'readwrite', store => {
-    if (previous?.backgrounds !== backgrounds) store.put(backgrounds,'backgrounds')
-    if (previous?.centers !== centers) store.put(centers,'centers')
+  const changed = previous?.backgrounds !== backgrounds || previous?.centers !== centers
+  const bytes = galleryBytes({backgrounds,centers})
+  const write = () => transaction('media', 'appearance', 'readwrite', store => {
+    if (changed) {
+      store.put(backgrounds,'backgrounds')
+      store.put(centers,'centers')
+      store.put(bytes,'bytes')
+    }
     store.put({ ...theme, photo:backgrounds.indexOf(theme.photo), image:centers.indexOf(theme.image) }, 'theme')
     return () => { previous = { theme, backgrounds, centers } }
   })
+  await (changed ? withSpace('images',bytes,write) : write())
 }
 
+type Library = {files:File[]; selected:number}
 function library(value: Library | undefined): Library {
   if (value === undefined) return { files:[], selected:-1 }
   const { files, selected } = value
-  if (!Array.isArray(files) || files.length > 5 || !files.every(f => f instanceof File && f.size && f.size <= 50 * 1024 ** 2) ||
+  if (!Array.isArray(files) || !files.every(f => f instanceof File && f.size && f.size <= 50 * 1024 ** 2) ||
       !Number.isInteger(selected) || selected < -1 || selected >= files.length) throw new Error('Повреждена аудиотека')
   return value
 }
 
-export async function getTracks(): Promise<Libraries> {
-  tracksReady = false
-  const tracks = await transaction('audio', 'tracks', 'readonly', store => {
-    const music = store.get('music')
-    const legacy = store.get('spin')
-    const mechanics = store.get('mechanics')
-    const victory = store.get('victory')
-    return () => ({
-      music: library(music.result === undefined && legacy.result !== undefined
-        ? { files:[legacy.result], selected:0 } : music.result),
-      mechanics: library(mechanics.result), victory: library(victory.result),
-    })
-  })
-  tracksReady = true
-  return tracks
-}
-
-export async function saveTracks(channel: keyof Libraries, value: Library) {
-  if (!tracksReady) throw new Error('Аудиотека недоступна')
-  await transaction('audio', 'tracks', 'readwrite', store => {
-    store.put(library(value), channel)
-    if (channel === 'music') store.delete('spin')
+async function writeTracks(value:AudioLibrary) {
+  for (const c of channels) library({files:value.files,selected:value.selected[c]})
+  await transaction('audio','tracks','readwrite',store=>{
+    store.put(value,'shared')
+    for (const name of [...channels,'spin']) store.delete(name)
     return () => {}
   })
+}
+
+export async function getTracks():Promise<AudioLibrary> {
+  tracksReady = false
+  async function load() {
+    const {shared,old} = await transaction('audio','tracks','readonly',store=>{
+      const shared = store.get('shared')
+      const legacy = store.get('spin')
+      const old = channels.map(c=>store.get(c))
+      return () => ({shared:shared.result as AudioLibrary | undefined,
+        old:old.map((r,i)=>r.result ?? (i===0 && legacy.result ? {files:[legacy.result],selected:0} : undefined))})
+    })
+    if (shared) {
+      for (const c of channels) library({files:shared.files,selected:shared.selected[c]})
+      return shared
+    }
+    const result = emptyAudio()
+    for (const [i,c] of channels.entries()) {
+      const {files,selected} = library(old[i])
+      for (const [j,file] of files.entries()) {
+        const index = await includeFile(result.files,file)
+        if (j===selected) result.selected[c]=index
+      }
+    }
+    if (old.some(Boolean)) await writeTracks(result)
+    return result
+  }
+  const value = await (navigator.locks ? navigator.locks.request('turn-the-drum-media',load) : load())
+  tracksReady = true
+  return value
+}
+
+export async function saveTracks(value:AudioLibrary) {
+  if (!tracksReady) throw new Error('Аудиотека недоступна')
+  await withSpace('audio',fileBytes(value.files),()=>writeTracks(value))
 }

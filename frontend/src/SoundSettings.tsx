@@ -1,3 +1,4 @@
+import { confirmRemoval } from './presets'
 import React, { useEffect, useRef } from 'react'
 import { Switch } from '@mantine/core'
 import { IconMusic, IconPlayerPlayFilled, IconPlayerStopFilled, IconTrash, IconUpload, IconChevronRight, IconCheck } from '@tabler/icons-react'
@@ -22,7 +23,8 @@ function Volume({ channel }: { channel: keyof typeof labels }) {
 
 function Library({ channel }: { channel: Channel }) {
   const state = useTrack()
-  const { files, selected } = state[channel]
+  const { files } = state
+  const selected = state.selected[channel]
   const sound = useSound()
   const input = useRef<HTMLInputElement>(null)
   const fallback = channel === 'music' ? 'Без музыки' : 'Стандартный звук'
@@ -37,7 +39,7 @@ function Library({ channel }: { channel: Channel }) {
   }}>
     <summary>
       <span>{labels[channel]}<small title={name}>{name}</small></span>
-      <small>{files.length}/5</small>
+      <small>{files.length}</small>
       <IconChevronRight size={18} aria-hidden/>
     </summary>
     <div className={s.audioBody}>
@@ -57,8 +59,14 @@ function Library({ channel }: { channel: Channel }) {
             onClick={() => playing ? stopPreview() : previewTrack(channel,i)}>
             {playing ? <IconPlayerStopFilled size={15}/> : <IconPlayerPlayFilled size={15}/>}
           </button>
-          <button disabled={state.busy} aria-label={'Удалить '+file.name} title="Удалить"
-            onClick={() => { stopPreview(); removeTrack(channel,i) }}><IconTrash size={16}/></button>
+          <button disabled={state.busy} aria-label={'Удалить '+file.name} title="Удалить из общей аудиотеки"
+            onClick={async () => {
+              if (!await confirmRemoval({file})) return
+              const index = useTrack.getState().files.indexOf(file)
+              if (index < 0) return
+              stopPreview()
+              removeTrack(index)
+            }}><IconTrash size={16}/></button>
         </div>
       })}
       <input type="file" multiple hidden ref={input} accept=".mp3,.wav,.ogg,.m4a,.aac,.flac"
@@ -68,10 +76,10 @@ function Library({ channel }: { channel: Channel }) {
           stopPreview()
           void addTracks(channel,additions)
         }}/>
-      {files.length < 5 ? <button className={s.audioAdd} disabled={state.busy} onClick={() => input.current?.click()}>
+      <button className={s.audioAdd} disabled={state.busy} onClick={() => input.current?.click()}>
         <IconUpload size={17}/>Добавить аудио
-      </button> : <small>Чтобы добавить новый файл, удалите один из пяти.</small>}
-      <small>MP3, WAV, OGG, M4A, AAC или FLAC до 50 МБ на файл.
+      </button>
+      <small>Общая аудиотека для музыки, щелчков и победы. MP3, WAV, OGG, M4A, AAC или FLAC до 50 МБ на файл.
         {channel === 'mechanics' && ' Для щелчка используются первые 180 мс записи.'}</small>
     </div>
   </details>

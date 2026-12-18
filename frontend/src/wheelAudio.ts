@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { useTrack, restoreTracks, type Channel } from './audioLibrary'
+import { useTrack, type Channel } from './audioLibrary'
 import { storage } from './storage'
 const defaults = { muted: false, volume: 65, music: 85, mechanics: 0, victory: 0 }
 export type Levels = typeof defaults
@@ -118,15 +118,14 @@ function attach(element: HTMLAudioElement, file?: File) {
 
 useTrack.subscribe((next, prev) => {
   for (const channel of ['music','mechanics','victory'] as const) {
-    const current = next[channel]
-    const before = prev[channel]
-    if (current.files[current.selected] !== before.files[before.selected]) {
-      if (channel === 'mechanics') void prepareClick(current.files[current.selected])
-      else attach(players[channel], current.files[current.selected])
+    const current = next.files[next.selected[channel]]
+    const before = prev.files[prev.selected[channel]]
+    if (current !== before) {
+      if (channel === 'mechanics') void prepareClick(current)
+      else attach(players[channel], current)
     }
   }
 })
-void restoreTracks()
 
 function playbackError(error: unknown) {
   if (error instanceof DOMException && error.name === 'AbortError') return
@@ -141,7 +140,7 @@ export function stopPreview() {
 
 export function previewTrack(channel: Channel, index: number) {
   stopPreview()
-  const file = useTrack.getState()[channel].files[index]
+  const file = useTrack.getState().files[index]
   if (!file) return
   previewChannel = channel
   levels()

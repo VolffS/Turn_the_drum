@@ -36,12 +36,22 @@
 .background,.presets,.center {padding:18px}
 .row {min-height:56px;padding:12px 18px;flex-wrap:wrap}
 .panel>*+* {border-top:1px solid #303540}
+.quota {display:grid;gap:10px;padding:16px 18px;font-variant-numeric:tabular-nums}
+.quota>div:first-child {display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.quota small {color:#b1bbcc}
+.quota [role=alert] {color:#ffbd73}
+.option {display:flex;align-items:center;gap:14px;padding:15px 18px;font-weight:700;cursor:pointer}
+.option small {display:block;margin-top:3px;font-weight:500;color:#b1bbcc;line-height:1.5}
+.option:has(:checked) {background:#202c40}
+.option:has(:disabled) {cursor:default;color:#aab4c7}
+.option:hover:not(:has(:disabled,:checked)) {background:#212631}
+.option:focus-within {outline:2px solid var(--blue);outline-offset:-3px}
 .row>label {margin-right:auto;cursor:pointer}
 .tiles {display:grid;grid-template-columns:1.55fr repeat(2,1fr);align-items:stretch}
 .gallery {display:grid;gap:8px;min-width:0}
 .background .gallery {margin:14px 0 8px}
 .center>div:last-child {flex:1;min-width:0;max-width:100%}
-.thumbs {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.thumbs {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;max-height:300px;overflow:auto;padding:5px}
 .thumbs[data-center=true] {max-width:340px}
 .thumbs>div {position:relative}
 .thumbs button:first-child {width:100%;aspect-ratio:1.55;padding:0;overflow:hidden;border:2px solid #40495a}
@@ -77,7 +87,11 @@
 .aside a {text-decoration:none;color:inherit;padding:8px}
 .aside nav small {font-weight:800;letter-spacing:1px}
 .presets {margin-top:auto}
-.presets select {width:100%;padding:9px;color:inherit;background:#262a34;border:1px solid #393f4e;border-radius:7px;margin-bottom:12px;font:inherit}
+.presets form {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:12px 0;padding:12px 0;border-top:1px solid #343943}
+.presets button:disabled {opacity:.5;cursor:default}
+.presets small {overflow-wrap:anywhere}
+.presets form input[type=text],.presets select {min-width:0;box-sizing:border-box;width:100%;padding:9px;color:inherit;background:#262a34;border:1px solid #393f4e;border-radius:7px;margin-bottom:12px;font:inherit}
+.presets form input[type=text] {margin:0}
 .presets button {flex:1;gap:4px}
 .presets button:last-child {color:var(--ink);background:var(--accent)}
 .tiles small {grid-column:1/-1}
@@ -94,3 +108,9 @@
   .row:has(.swatches)>label {width:100%}
   .swatches {flex-wrap:wrap}
 }
+
+.presets .editPreset {width:100%;margin-bottom:8px}
+.presets form {margin-bottom:0;padding-bottom:0}
+.presets .transfer {margin-top:12px;padding-top:12px;border-top:1px solid #343943}
+.presets .notice {padding:10px 12px;border-radius:6px;line-height:1.45;background:#252d39;color:#e5edfc}
+.presets .notice[role=alert] {background:#392229;color:#ffb9bd;border-left:3px solid #fa777f}
