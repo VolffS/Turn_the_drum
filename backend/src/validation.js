@@ -11,6 +11,54 @@ const mediaId = value => typeof value === 'string' && /^(?:[0-9a-f]{32}|[0-9a-f]
 
 export const groups = ['presets','catalog','spin','sound','appearance','audio','music','mechanics','victory']
 
+export function validateGame(game) {
+  const date = s => text(s) && Number.isFinite(Date.parse(s))
+  requireValid(game?.schemaVersion === 2 && mediaId(game.sessionId) && text(game.listId) &&
+    text(game.listName) && date(game.startedAt) && flag(game.weighted))
+  const { films, rounds, mode, championId } = game
+  requireValid(['normal','elimination','tournament'].includes(mode) && Array.isArray(films) &&
+    films.length && films.every(f => f && text(f.id) && text(f.title) && color(f.color) &&
+      f.enabled === true && Number.isFinite(f.weight) && f.weight > 0) && unique(films))
+  requireValid(Array.isArray(rounds) && rounds.length <= Math.max(1,films.length-1))
+  const remaining = new Set(films.map(f => f.id))
+  for (const [i,r] of rounds.entries()) {
+    requireValid(r && r.round === i+1 && date(r.startedAt) && date(r.completedAt) &&
+      Number.isInteger(r.seconds) && r.seconds >= 1 && r.seconds <= 120 &&
+      Number.isSafeInteger(r.durationMs) && r.durationMs >= 0 && remaining.has(r.resultId))
+    if (mode === 'elimination' && films.length > 1) {
+      requireValid(r.resultType === 'elimination')
+      remaining.delete(r.resultId)
+    } else requireValid(r.resultType === 'win')
+    if (mode !== 'tournament') requireValid(r.tournament === undefined)
+  }
+  if (mode === 'tournament') {
+    // Проверяем сетку в порядке посева, включая автоматические проходы.
+    let players = [...remaining]
+    let cursor = 0
+    for (let stage = 1; ; stage++) {
+      const pairs = 2 ** Math.ceil(Math.log2(Math.max(2,players.length))) / 2
+      const games = players.length - pairs
+      const winners = []
+      let pos = 0
+      for (let match = 1; match <= pairs; match++) {
+        const bye = pairs > 1 && Math.ceil(match*games/pairs) === Math.ceil((match-1)*games/pairs)
+        if (bye) { winners.push(players[pos++]); continue }
+        const round = rounds[cursor++]
+        if (!round) return requireValid(championId === undefined)
+        requireValid(round.tournament?.stage === stage && round.tournament.match === match &&
+          players.slice(pos,pos+2).includes(round.resultId))
+        winners.push(round.resultId)
+        pos += 2
+      }
+      if (pairs === 1) return requireValid(championId === winners[0])
+      players = winners
+    }
+  }
+  if (mode === 'normal' || films.length === 1 && rounds.length)
+    requireValid(rounds.length === 1 && championId === rounds[0].resultId)
+  else requireValid(championId === (rounds.length && remaining.size === 1 ? [...remaining][0] : undefined))
+}
+
 export function media(group, value) {
   if (!value) return []
   if (group === 'appearance') return [...value.backgrounds, ...value.centers]

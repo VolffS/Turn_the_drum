@@ -1,5 +1,6 @@
 import type { DevicePreferences, Preferences, StorageAdapter } from './types'
 import { lists } from './lists'
+import { getDrafts, changeGame, getHistory, removeHistory } from './history'
 import { getAppearance, saveAppearance, getTracks, saveTracks } from './media'
 import { server } from './server'
 
@@ -29,6 +30,7 @@ export function getDevicePreferences(): DevicePreferences {
 const browser: StorageAdapter = {
   context: { mode:'browser' },
   ...lists,
+  getDrafts, changeGame, getHistory, removeHistory,
   getAppearance, saveAppearance, getTracks, saveTracks,
   async getSettings<K extends keyof Preferences>(group: K) {
     const raw = localStorage.getItem('turn-the-drum.' + group + '.v1')

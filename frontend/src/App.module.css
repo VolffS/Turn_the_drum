@@ -136,12 +136,15 @@
 .winner>div {width:82%}
 .caption {font-size:clamp(12px,2.4cqw,16px);font-weight:700;color:#e3e9f4}
 .winner h2 {
-  margin:1cqw 0 3cqw;
+  margin:1cqw 0 calc(3cqw - .18em);
+  padding-bottom:.18em;
+  box-sizing:content-box;
   font-size:clamp(18px,6cqw,46px);
   line-height:1.15;
   overflow-wrap:anywhere;
-  max-height:3.45em;
-  overflow:auto;
+  max-height:calc(3lh + 1px);
+  overflow-x:hidden;
+  overflow-y:auto;
 }
 .actions {display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(5px,1.4cqw,12px)}
 .actions button {
@@ -207,6 +210,14 @@
 .track:disabled {cursor:default;opacity:.5}
 .symbols button {flex:1;background:#20242c;height:49px}
 .library {max-width:1160px;margin:36px auto}
+.drafts {max-width:1160px;margin:18px auto;padding:14px 18px;border:1px solid #38485d;border-radius:12px;background:#1b1e26;font-size:14px}
+.drafts>div {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.drafts span {flex:1 1 200px;overflow-wrap:anywhere}
+.drafts small {display:block;margin-top:4px}
+.drafts button {padding:8px}
+.drafts button:first-of-type {border-color:#38485d;color:var(--blue)}
+.app .drafts button:last-of-type:enabled:is(:hover,:focus-visible) {color:#ff93a3}
+.gameName {margin-left:auto;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tools {align-items:flex-start;gap:24px}
 .tools form {display:flex;align-items:flex-start;gap:10px;flex:2.4}
 .tools form>div,.tools>div {flex:1;min-width:0}
@@ -305,3 +316,31 @@
 .round .seed span {color:inherit}
 .round {grid-template-columns:minmax(0,1fr) auto}
 .round .redraw {grid-column:1/-1;color:var(--blue);font-size:13px;padding:6px;border-color:#393f4e}
+
+.listBar,.listActions,.undo {display:flex;align-items:center;gap:10px}
+.listBar {margin-bottom:18px}
+.listBar>div:first-child {flex:1;min-width:0}
+.listBar select,.quickList select {background:#1b1e26;border-color:#373e4c;color:inherit;font-weight:600;text-overflow:ellipsis}
+.listBar select {height:42px;font-size:16px}
+.listBar>button {height:42px;min-width:42px}
+.listBar>button:last-of-type {border-color:#38485d}
+.listActions {justify-content:flex-end;margin-top:22px}
+.quickList {width:clamp(170px,30vw,340px);min-width:0;margin-left:auto}
+.undo {
+  position:fixed;bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  width:max-content;max-width:calc(100vw - 24px);z-index:20;overflow:hidden;
+  padding:10px 10px 10px 18px;border:1px solid #414a5d;border-radius:12px;
+  background:#202530;box-shadow:0 10px 36px #0007;font-size:14px
+}
+.undo span {max-width:45ch;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.undo button {min-height:36px;color:var(--blue)}
+.undo button:last-of-type {width:36px;color:var(--muted)}
+.undo i {position:absolute;inset:auto 0 0;height:3px;background:var(--blue);transform-origin:left;animation:expire linear forwards}
+@keyframes expire {to {transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce) {.undo i {display:none}}
+@media (max-width:540px) {
+  .listBar button span {display:none}
+  .undo {gap:4px;padding-left:10px}
+  .undo span {white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+}
+@media (min-width:901px) {.library .rows {max-height:max(230px,calc(100dvh - 320px))}}

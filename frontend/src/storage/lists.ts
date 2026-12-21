@@ -74,8 +74,9 @@ export const lists = {
     if (!list) throw new Error('Нет такого списка')
     return list
   },
-  async saveList(list: FilmList) {
+  async saveList(list: FilmList, select = false) {
     const data = read()
+    if (select) data.activeListId = list.id
     const index = data.lists.findIndex(item => item.id === list.id)
     if (index < 0) data.lists.push(list)
     else data.lists[index] = list

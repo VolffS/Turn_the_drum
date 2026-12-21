@@ -33,16 +33,17 @@ export async function checkConnection() {
   useQuota.setState({limit:size && Number.isSafeInteger(size) && size > 0 ? size : browserLimit})
 }
 
-async function request(path: string, form?: FormData) {
+async function request(path: string, form?: FormData | string) {
   if (session.signal.aborted) throw new Error(offline)
   const headers = new Headers({'X-Drum-Storage':'1'})
-  if (form) {
+  if (typeof form === 'string') headers.set('Content-Type','application/json')
+  else if (form) {
     const revision = revisions.get(path)
     if (!revision) return stop(offline)
     headers.set('If-Match','"' + revision + '"')
   }
   const response = await fetch('/api/storage/' + path, {
-    method:form ? 'PUT' : 'GET', body:form, headers, cache:'no-store', redirect:'error',
+    method:typeof form === 'string' ? 'POST' : form ? 'PUT' : 'GET', body:form, headers, cache:'no-store', redirect:'error',
     signal:AbortSignal.any([session.signal, AbortSignal.timeout(form || path.includes('/') ? 120000 : 10000)]),
   }).catch(() => stop(offline))
   if (!response.ok) return stop(response.status === 409 ? conflict : response.status === 403 ? denied :
@@ -120,6 +121,22 @@ function saveCatalog(next: Catalog) {
 }
 
 export const server: StorageAdapter = {
+  async getHistory() {
+    return (await request('history')).json()
+  },
+  async removeHistory(ids) {
+    useConnection.setState(s => ({pending:s.pending+1}))
+    try { await request('history/remove',JSON.stringify(ids)) }
+    finally { useConnection.setState(s => ({pending:s.pending-1})) }
+  },
+  async getDrafts() {
+    return (await request('drafts')).json()
+  },
+  async changeGame(change) {
+    useConnection.setState(s => ({ pending:s.pending+1 }))
+    try { await request('history',JSON.stringify(change)) }
+    finally { useConnection.setState(s => ({ pending:s.pending-1 })) }
+  },
   context:{mode:'server',scopeId:'shared'},
   async getLists() { return (await getCatalog()).lists },
   async getList(id) {
@@ -128,13 +145,13 @@ export const server: StorageAdapter = {
     if (!list) throw new Error('Список не найден')
     return list
   },
-  async saveList(list) {
+  async saveList(list, select = false) {
     const data = await getCatalog()
     const lists = data.lists.slice()
     const index = lists.findIndex(item => item.id === list.id)
     if (index < 0) lists.push(list)
     else lists[index] = list
-    return saveCatalog({...data,lists})
+    return saveCatalog({...data,lists,activeListId:select ? list.id : data.activeListId})
   },
   async selectList(id) { return saveCatalog({...await getCatalog(),activeListId:id}) },
   async deleteList(id) {

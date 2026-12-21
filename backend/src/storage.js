@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { link, mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
-import { groups, media, requireValid, validate, validateFile } from './validation.js'
+import { link, mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { groups, media, requireValid, validate, validateFile, validateGame } from './validation.js'
 
 const root = new URL('../../data/shared/', import.meta.url)
 const documentPath = group => new URL(group + '.json', root)
@@ -172,7 +172,125 @@ function save(req, group, current) {
   mediaQueue = result.catch(() => {})
   return result
 }
+const drafts = new URL('drafts/',root)
+const history = new URL('history/',root)
+
+async function readGame(path) {
+  try { return JSON.parse(await readFile(path,'utf8')) }
+  catch (error) { if (error.code !== 'ENOENT') throw error }
+}
+
+async function listDrafts(send) {
+  try {
+    await mkdir(drafts,{recursive:true})
+    const games = []
+    for (const name of await readdir(drafts)) {
+      if (!/^[a-f0-9-]+\.json$/.test(name)) continue
+      const game = await readGame(new URL(name,drafts))
+      if (!game || await readGame(new URL(name,history))) continue
+      validateGame(game)
+      if (!game.championId) games.push(game)
+    }
+    return send(200,'application/json',JSON.stringify(games))
+  } catch { return send(500,'text/plain','Cannot load drafts') }
+}
+
+async function storeGame({game,expected,discard}) {
+  validateGame(game)
+  const name = game.sessionId+'.json'
+  const draft = new URL(name,drafts)
+  const completed = new URL(name,history)
+  if (writing.has(name)) throw {status:409}
+  writing.add(name)
+  try {
+    const current = await readGame(draft)
+    if (await readGame(completed) || (current?.rounds.length ?? -1) !== expected) throw {status:409}
+    if (discard) {
+      requireValid(current && !game.championId)
+      return await unlink(draft)
+    }
+    if (current) {
+      const {rounds, ...base} = current
+      const {rounds:next,championId,...updated} = game
+      requireValid(JSON.stringify(base) === JSON.stringify(updated) &&
+        JSON.stringify(rounds) === JSON.stringify(next.slice(0,expected)) &&
+        next.length === expected+1)
+    } else requireValid(game.mode === 'normal' || game.rounds.length === 0)
+    const dir = game.championId ? history : drafts
+    await mkdir(dir,{recursive:true})
+    const temp = new URL(randomUUID()+'.tmp',dir)
+    try {
+      await writeFile(temp,JSON.stringify(game),{flag:'wx'})
+      await rename(temp,game.championId ? completed : draft)
+    } finally { await unlink(temp).catch(() => {}) }
+    // После сбоя между публикацией и очисткой приоритет у завершённой игры.
+    if (game.championId && current) await unlink(draft)
+  } finally { writing.delete(name) }
+}
+
+async function completedGames() {
+  await mkdir(history,{recursive:true})
+  const entries = []
+  const finished = new Set()
+  for (const name of await readdir(history)) {
+    if (!/^[a-f0-9-]+\.json$/.test(name)) continue
+    const game = await readGame(new URL(name,history))
+    if (!game) continue
+    if (game.schemaVersion === 2) validateGame(game)
+    else requireValid(game.schemaVersion === 1 && Array.isArray(game.participants))
+    requireValid(name === (game.schemaVersion === 1 ? game.id : game.sessionId)+'.json')
+    if (game.championId) finished.add(game.sessionId)
+    entries.push({name,game})
+  }
+  return entries.filter(({game}) => finished.has(game.sessionId))
+}
+
+async function viewHistory(req, send) {
+  try {
+    if (req.method === 'GET') {
+      const entries = await completedGames()
+      return send(200,'application/json',JSON.stringify(entries.map(e => e.game)))
+    }
+    if (req.method !== 'POST') return send(405,'text/plain','Method not allowed')
+    const size = Number(req.headers['content-length'])
+    requireValid(req.headers['content-type'] === 'application/json' && size > 0 && size <= maxJson)
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const ids = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    requireValid(Array.isArray(ids) && ids.length && ids.every(id => typeof id === 'string'))
+    // Удаляем только подтверждённые сессии из снимка, включая все раунды v1.
+    const selected = new Set(ids)
+    const entries = (await completedGames()).filter(e => selected.has(e.game.sessionId))
+    if (new Set(entries.map(e => e.game.sessionId)).size !== selected.size)
+      return send(409,'text/plain','History changed')
+    for (const {name} of entries) await unlink(new URL(name,history))
+    return send(200,'application/json','{}')
+  } catch (error) {
+    return send(error.status ?? 500,'text/plain','History operation failed')
+  }
+}
+
+async function changeGame(req, send) {
+  if (req.method !== 'POST') return send(405,'text/plain','Method not allowed')
+  const size = Number(req.headers['content-length'])
+  if (!Number.isSafeInteger(size) || size <= 0 || size > 4 * maxJson)
+    return send(413,'text/plain','Record too large')
+  try {
+    requireValid(req.headers['content-type'] === 'application/json')
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    await storeGame(JSON.parse(Buffer.concat(chunks).toString('utf8')))
+    return send(200,'application/json','{}')
+  } catch (error) {
+    return send(error instanceof SyntaxError ? 400 : error.status ?? 500,'text/plain','History operation failed')
+  }
+}
+
 export async function handleStorage(req, path, send) {
+  if ((path === '/api/storage/history' && req.method === 'GET') ||
+      (path === '/api/storage/history/remove' && req.method === 'POST')) return viewHistory(req,send)
+  if (path === '/api/storage/history') return changeGame(req,send)
+  if (path === '/api/storage/drafts' && req.method === 'GET') return listDrafts(send)
   const match = /^\/api\/storage\/([a-z]+)(?:\/([a-f0-9-]+))?$/.exec(path)
   if (!match || !groups.includes(match[1]) || legacyChannels.includes(match[1])) return send(404,'text/plain','Not found')
   const [, group, id] = match

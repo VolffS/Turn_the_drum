@@ -6,6 +6,7 @@ import '@fontsource-variable/manrope/index.css'
 import App from './App'
 import { restoreAppearance, useAppearance } from './appearance'
 import { restoreFilms } from './films'
+import { loadDrafts, useHistoryStatus } from './history'
 import { restoreSpinSettings } from './spinSettings'
 import { restoreSound } from './wheelAudio'
 import { restoreTracks, useTrack } from './audioLibrary'
@@ -28,13 +29,13 @@ async function start() {
     const timer = window.setInterval(() => {
       void checkConnection().catch(() => window.clearInterval(timer))
     }, 15000)
-    window.addEventListener('beforeunload',event => {
-      if (useConnection.getState().pending) {
-        event.preventDefault()
-        event.returnValue = true
-      }
-    })
   }
+  window.addEventListener('beforeunload',event => {
+    if (useConnection.getState().pending || useHistoryStatus.getState().pending) {
+      event.preventDefault()
+      event.returnValue = true
+    }
+  })
   useAppearance.subscribe((value,previous) => {
     if (value.backgrounds !== previous.backgrounds || value.centers !== previous.centers)
       useQuota.setState({images:galleryBytes(value)})
@@ -44,7 +45,7 @@ async function start() {
       useQuota.setState({audio:audioBytes(value)})
   })
   void restoreTracks().then(() => useQuota.setState({ready:true}))
-  await Promise.all([restoreAppearance(), restoreFilms(), restoreSpinSettings(), restoreSound()])
+  await Promise.all([restoreAppearance(), restoreFilms(), restoreSpinSettings(), restoreSound(), loadDrafts()])
 }
 
 void start().finally(() => root.render(

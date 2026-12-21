@@ -9,8 +9,11 @@ import {
 import s from './App.module.css'
 
 import BracketView from './BracketView'
+import HistoryPage from './HistoryPage'
 import { stageName } from './tournament'
 import FilmList from './FilmList'
+import { ListPicker, UndoNotice } from './ListPicker'
+import { saveGame, useHistoryStatus, type Game } from './history'
 import { distribution, useFilms } from './films'
 
 import WheelCanvas from './WheelCanvas'
@@ -21,25 +24,47 @@ import { themeStyle, useAppearance } from './appearance'
 import { changeSound, enableAudio, useSound, useSoundWarning } from './wheelAudio'
 import { useTrack } from './audioLibrary'
 
-const useUI = create(() => ({ wheel: false, folded: false, settings: false, quickStart: false }))
+type Screen = 'films' | 'wheel' | 'history' | 'settings'
+const useUI = create(() => ({ screen:'films' as Screen, folded:false, quickStart:false, resume:undefined as Game | undefined }))
+const sections = [
+  {id:'films',label:'Фильмы',Icon:IconList},
+  {id:'wheel',label:'Колесо',Icon:IconWheel},
+  {id:'history',label:'Статистика и история',Icon:IconChartBar},
+  {id:'settings',label:'Настройки',Icon:IconSettings},
+] as const
+
+function Drafts({onResume}:{onResume:(game:Game)=>void}) {
+  const {drafts,pending} = useHistoryStatus()
+  if (!drafts.length) return null
+  return <section className={s.drafts} aria-label="Можно продолжить">
+    <strong>Можно продолжить</strong>
+    {drafts.map(game => <div key={game.sessionId}>
+      <span>{game.listName} · {game.mode === 'tournament' ? 'Турнир' : 'Выбывание'}
+        <small>Раундов сыграно · {game.rounds.length}　{new Date(game.startedAt).toLocaleString('ru')}</small>
+      </span>
+      <button disabled={!!pending} onClick={()=>onResume(game)}>Продолжить</button>
+      <button disabled={!!pending} onClick={()=>{
+        if (window.confirm('Удалить незавершённую игру «'+game.listName+'» и все её раунды?'))
+          void saveGame({game,expected:game.rounds.length,discard:true})
+      }}>Удалить</button>
+    </div>)}
+  </section>
+}
 
 function Navigation({ locked = false }: { locked?: boolean }) {
-  const { wheel, settings } = useUI()
+  const screen = useUI(state=>state.screen)
   return <nav className={s.rail} aria-label="Разделы">
     <button className={s.brand} disabled={locked} aria-label="Открыть и запустить рулетку"
       title="Открыть и запустить рулетку" onClick={() => {
         enableAudio()
-        useUI.setState({ wheel:true, settings:false, quickStart:true })
+        useUI.setState({ screen:'wheel', quickStart:true })
         window.scrollTo({ top:0, behavior:'instant' })
       }}><IconPlayerPlayFilled size={21}/></button>
-    {[{label:'Фильмы', Icon:IconList}, {label:'Колесо', Icon:IconWheel}].map(({label,Icon},i) =>
+    {sections.map(({id,label,Icon}) =>
       <Tooltip key={label} label={label} position="right">
-        <button disabled={locked && i === 0} aria-label={label} aria-pressed={!settings && wheel === !!i}
-          onClick={() => useUI.setState({wheel: !!i, settings:false})}><Icon /></button>
+        <button disabled={locked && id !== 'wheel'} aria-label={label} aria-pressed={screen === id}
+          onClick={() => useUI.setState({screen:id})}><Icon /></button>
       </Tooltip>)}
-    <button disabled aria-label="Статистика"><IconChartBar/></button>
-    <button disabled={locked} aria-label="Настройки" title="Настройки" aria-pressed={settings}
-      onClick={() => useUI.setState({settings:true})}><IconSettings/></button>
   </nav>
 }
 
@@ -64,7 +89,7 @@ const Participants = React.memo(function Participants({ locked, films, weighted,
         {chances && <b>{chance(film)}</b>}
       </li>)}</ol>{!active.length && <small>{films.length ? 'Все фильмы временно исключены' : 'Добавьте фильмы в список'}</small>}
       </>}
-      <button disabled={locked} className={s.edit} onClick={()=>useUI.setState({wheel:false})}>
+      <button disabled={locked} className={s.edit} onClick={()=>useUI.setState({screen:'films'})}>
         <IconList size={18}/>К списку фильмов</button>
     </div>
   </aside>
@@ -84,7 +109,7 @@ function Winner({ spin }: { spin: Spin }) {
       {spin.countdown !== undefined ? <button className={spin.draw ? undefined : s.advance} onClick={()=>spin.setAutomatic(false)}>
         Остановить авто · {spin.countdown} с
       </button> : <button className={s.advance} onClick={spin.advance}>
-        {spin.draw ? 'Следующая пара' : spin.films.length === 2 ? 'Показать победителя' : 'Убрать с колеса'}
+        {spin.draw ? 'Следующая пара' : 'Убрать с колеса'}
       </button>}
     </div>
   </section>
@@ -177,7 +202,7 @@ function Controls({ spin }: { spin: Spin }) {
   const { settings, error, warning } = spin.options
   const duration = running ? spin.duration : settings.random
     ? settings.min + '–' + settings.max : settings.fixed
-  const next = spin.pending ? (spin.draw ? 'Следующая пара' : spin.films.length === 2 ? 'Показать победителя' : 'Убрать с колеса')
+  const next = spin.pending ? (spin.draw ? 'Следующая пара' : 'Убрать с колеса')
     : spin.finished ? 'Новая игра' : spin.elimination && spin.removed.length ? 'Следующий раунд'
     : sectors.length === 1 ? 'Показать результат' : winner ? 'Крутить ещё раз' : 'Крутить'
   return <aside className={s.controls}>
@@ -222,7 +247,7 @@ function Controls({ spin }: { spin: Spin }) {
             value={spin.pause} aria-valuetext={spin.pause+' с'}
             onChange={event=>spin.setPause(event.currentTarget.valueAsNumber)}/>
           {spin.countdown !== undefined && <small className={s.countdown}>
-            {spin.draw ? 'Следующая пара' : spin.films.length === 2 ? 'Победитель' : 'Следующий раунд'} через {spin.countdown} с
+            {spin.draw ? 'Следующая пара' : 'Следующий раунд'} через {spin.countdown} с
           </small>}
         </>}
       </>}
@@ -233,7 +258,7 @@ function Controls({ spin }: { spin: Spin }) {
     </div>}
     <Button fullWidth className={s.primary} size="lg" disabled={running || !sectors.length || (!spin.pending && !spin.finished && !!spin.options.error)}
       onClick={() => spin.pending ? spin.advance() : spin.finished ? spin.reset() : start()} leftSection={<IconPlayerPlayFilled size={18}/>}>
-      {running ? 'Вращение…' : spin.countdown !== undefined ? (spin.draw ? 'Следующая пара' : spin.films.length === 2 ? 'Показать победителя' : 'Крутить сейчас') : next}
+      {running ? 'Вращение…' : spin.countdown !== undefined ? (spin.draw ? 'Следующая пара' : 'Крутить сейчас') : next}
     </Button>
     {spin.inSession && !spin.finished && <button className={s.edit} disabled={running} onClick={()=>spin.reset()}>
       Сбросить игру
@@ -273,6 +298,12 @@ function Controls({ spin }: { spin: Spin }) {
 
 function WheelScreen() {
   const spin = useSpin()
+  const resume = useUI(state => state.resume)
+  React.useEffect(() => {
+    if (!resume) return
+    spin.restore(resume)
+    useUI.setState({resume:undefined})
+  },[resume])
   const quickStart = useUI(state => state.quickStart)
   React.useEffect(() => {
     if (!quickStart || !useUI.getState().quickStart) return
@@ -283,7 +314,10 @@ function WheelScreen() {
   return <>
     <Navigation locked={spin.running || (spin.inSession && !spin.finished)}/>
     <main>
-      <header><h1>Колесо</h1></header>
+      <header><h1>Колесо</h1>{spin.game && !spin.finished
+        ? <span className={s.gameName}>{spin.game.listName}</span>
+        : <ListPicker compact locked={spin.running || (spin.inSession && !spin.finished)}/>}</header>
+      {!spin.inSession && !spin.running && !spin.winner && <Drafts onResume={spin.restore}/>}
       {warning && <p role="alert">{warning}</p>}
       <div className={s.workspace}>
         <Wheel spin={spin}/>
@@ -298,23 +332,36 @@ function WheelScreen() {
 }
 
 export default function App() {
+  const {error:historyError,pending} = useHistoryStatus()
   const warning = useFilms(state => state.warning)
-  const { wheel, settings } = useUI()
+  const listId = useFilms(state => state.listId)
+  const busy = useFilms(state => state.busy)
+  const screen = useUI(state=>state.screen)
+  React.useLayoutEffect(()=>{window.scrollTo({top:0,behavior:'instant'})},[screen])
   const look = useAppearance()
-  return <div className={s.app} style={themeStyle(look.theme)} data-bg={look.theme.background}>
-    {settings ? <>
+  return <div className={s.app} style={themeStyle(look.theme)} data-bg={look.theme.background} inert={busy || !!pending} aria-busy={busy || !!pending}>
+    {screen === 'history' ? <>
+      <Navigation/>
+      <main>
+        <header><h1>Статистика и история</h1></header>
+        <HistoryPage/>
+      </main>
+    </> : screen === 'settings' ? <>
       <Navigation/>
       <main>
         <header><h1>Настройки</h1></header>
         <SettingsPage/>
       </main>
-    </> : wheel ? <WheelScreen/> : <>
+    </> : screen === 'wheel' ? <WheelScreen key={listId}/> : <>
       <Navigation/>
       <main>
         <header><h1>Список фильмов</h1></header>{warning && <p role="alert">{warning}</p>}
-        <FilmList/>
+        <Drafts onResume={resume => useUI.setState({resume,screen:'wheel',quickStart:false})}/>
+        <FilmList key={listId}/>
       </main>
     </>}
+    <UndoNotice/>
+    {historyError && <div role="alert" className={s.notice}>{historyError}</div>}
     {look.warning && <div className={s.notice} role="alert">{look.warning}</div>}
   </div>
 }

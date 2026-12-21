@@ -86,7 +86,27 @@
 .aside nav {display:grid;gap:6px}
 .aside a {text-decoration:none;color:inherit;padding:8px}
 .aside nav small {font-weight:800;letter-spacing:1px}
-.presets {margin-top:auto}
+@media (width > 1050px) {
+  .aside {
+    position:sticky;
+    top:24px;
+    align-self:start;
+    height:calc(100dvh - 48px);
+    overflow-y:auto;
+    scrollbar-width:thin;
+    scrollbar-color:#454d61 transparent;
+  }
+  .aside nav {
+    padding:14px;
+    background:#1a1d24;
+    border:1px solid #343943;
+    border-radius:12px;
+  }
+  .aside nav small {padding:2px 8px}
+  .aside a {border-radius:8px}
+  .aside a:hover,.aside a:focus-visible {background:#272e3d}
+  .aside .presets {flex:none;margin-top:auto}
+}
 .presets form {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:12px 0;padding:12px 0;border-top:1px solid #343943}
 .page .clear:disabled,.presets button:disabled {opacity:.5;cursor:default}
 .presets small {overflow-wrap:anywhere}

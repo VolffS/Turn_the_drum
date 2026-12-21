@@ -1,13 +1,21 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useFilms, type Film } from './films'
+import { replay, saveGame, useHistoryStatus, type Game, type Mode, type Round } from './history'
+import { newId } from './id'
 import { choose, destination, layout, randomInteger, travel, underPointer, type Sector } from './spin'
 import { drawBracket, nextMatch, recordWin, type Bracket } from './tournament'
 import { useSpinSettings } from './spinSettings'
 import { clickLeadMs, enableAudio, fadeMusic, playMusic, stopMusic, tickSound, winSound } from './wheelAudio'
 
 export function useSpin() {
-  const { films:source, weighted } = useFilms()
-  const [mode,setMode] = useState<'normal'|'elimination'|'tournament'>('normal')
+  const { films:catalogFilms, weighted:catalogWeighted } = useFilms()
+  const [game,setGame] = useState<Game>()
+  const weighted = game?.weighted ?? catalogWeighted
+  const saving = useHistoryStatus(s => s.pending > 0)
+  // Отмена удаления не меняет секторы уже начатой игры.
+  const [roster,setRoster] = useState<Film[]>()
+  const source = roster ?? catalogFilms
+  const [mode,setMode] = useState<Mode>('normal')
   const elimination = mode === 'elimination'
   const [draw,setDraw] = useState<Bracket>()
   const final = draw && draw.stage === draw.rounds.length-1
@@ -44,7 +52,13 @@ export function useSpin() {
   const pending = !!winner && (draw ? !final : elimination && films.length > 1)
   const finished = !!winner && (draw ? !!final : elimination && films.length === 1)
   const progress = draw?.played ?? removed.length
-  const inSession = mode !== 'normal' && (running || progress > 0 || !!winner)
+  const inSession = mode !== 'normal' && (!!game || running || progress > 0 || !!winner)
+  const previousFilms = useRef(catalogFilms)
+  useEffect(() => {
+    if (previousFilms.current !== catalogFilms && mode === 'tournament' && !inSession)
+      setDraw(drawBracket(catalogFilms))
+    previousFilms.current = catalogFilms
+  },[catalogFilms,mode,inSession])
 
   function clearResult() {
     setCurrent(undefined)
@@ -57,33 +71,46 @@ export function useSpin() {
     }
   }
 
-  function reset(nextMode = mode) {
-    if (running) return
-    if (inSession && !finished && !window.confirm('Сбросить раунды и вернуть всех участников на колесо?')) return
+  function restore(draft:Game) {
+    if (running || inSession || saving) return
+    const restored = replay(draft)
     clearResult()
+    setGame(draft)
+    setMode(draft.mode)
+    setAutomatic(false)
+    setRoster(draft.films)
+    setDraw(restored.draw)
+    setRemoved(restored.removed)
+  }
+
+  async function reset(nextMode = mode) {
+    if (running || saving) return
+    if (inSession && !finished && game) {
+      if (!window.confirm('Удалить незавершённую игру и все её раунды? Продолжить её будет нельзя.')) return
+      if (!await saveGame({game,expected:game.rounds.length,discard:true})) return
+    }
+    clearResult()
+    setGame(undefined)
     setRemoved([])
     setMode(nextMode)
-    setDraw(nextMode === 'tournament' ? drawBracket(source) : undefined)
+    setRoster(undefined)
+    setDraw(nextMode === 'tournament' ? drawBracket(catalogFilms) : undefined)
     if (nextMode !== mode) setAutomatic(false)
   }
 
   function advance() {
-    if (running || !pending || !winner) return
+    if (running || saving || !pending || !winner) return
     if (draw) {
       setDraw(nextMatch(draw))
       clearResult()
       return
     }
-    const survivors = films.filter(f=>f.id !== winner.film.id)
     setRemoved([...removed,winner.film])
     clearResult()
-    if (survivors.length === 1) {
-      setWinner(layout(survivors,weighted,settings.split,true)[0])
-      winSound()
-    }
   }
 
-  function start(exclude = false) {
+  async function start(exclude = false) {
+    if (useHistoryStatus.getState().pending) return
     if (mode !== 'normal' && (exclude || pending || finished)) return
     const canvas = canvasRef.current
     if (!canvas || frame.current !== null || running || !sectors.length || options.error) return
@@ -92,26 +119,57 @@ export function useSpin() {
       useFilms.getState().update({ ...winner.film, enabled: false })
     }
     const state = useFilms.getState()
-    const snapshot = exclude ? layout(state.films, state.weighted, settings.split) : sectors
+    const snapshot = mode === 'normal' && state.films !== source
+      ? layout(state.films, state.weighted, settings.split) : sectors
     const selected = choose(elimination || draw ? films : state.films, state.weighted, elimination)
     const copies = snapshot.filter(s => s.film.id === selected?.id)
     const result = copies[randomInteger(0, copies.length - 1)]
     if (!result) return
+    if (mode === 'normal') setRoster(state.films)
+    else if (!roster) setRoster(source)
     const seconds = settings.random ? randomInteger(Number(settings.min), Number(settings.max)) : Number(settings.fixed)
+    const initial:Game = game ?? {
+      schemaVersion:2, sessionId:newId(), mode, weighted, startedAt:new Date().toISOString(),
+      listId:state.listId || 'legacy', listName:state.lists.find(l => l.id === state.listId)?.name ?? 'Основной список',
+      films:(draw ? draw.rounds[0].flatMap(m => m.pair) : state.films.filter(f => f.enabled)).map(f => ({...f})),
+      rounds:[],
+    }
+    if (!game && mode !== 'normal') {
+      setRunning(true)
+      if (!await saveGame({game:initial,expected:-1})) {
+        setRunning(false)
+        setRoster(undefined)
+        return
+      }
+      setGame(initial)
+    }
+    const startedAt = new Date().toISOString()
     setDuration(seconds)
     const { target, distance } = destination(result, settled, seconds)
     const rotate = (angle: number) => { canvas.style.transform = 'rotate(' + angle + 'rad)' }
-    function finish(winning: Sector) {
+    function finish(winning: Sector, durationMs = 0) {
       frame.current = null
       window.clearTimeout(musicTimer.current)
       rotate(target)
       setSettled(target)
-      setWinner(winning)
+      const survivor = elimination && films.length === 2 ? films.find(f => f.id !== winning.film.id) : undefined
+      if (survivor) setRemoved([...removed,winning.film])
+      setWinner(survivor ? layout([survivor],weighted,settings.split,true)[0] : winning)
       setConfirmed(false)
       setCurrent(undefined)
       setRunning(false)
       if (draw) setDraw(recordWin(draw,winning.film))
-      if (draw ? final : !elimination || films.length === 1) winSound()
+      const round:Round = {
+        startedAt, completedAt:new Date().toISOString(), seconds, durationMs,
+        round:initial.rounds.length+1, resultId:winning.film.id,
+        resultType:elimination && films.length > 1 ? 'elimination' : 'win',
+        tournament:draw && {stage:draw.stage+1,match:draw.index+1},
+      }
+      const done = draw ? final : !elimination || films.length <= 2
+      const updated = {...initial,rounds:[...initial.rounds,round],championId:done ? (survivor ?? winning.film).id : undefined}
+      if (mode !== 'normal') setGame(updated)
+      void saveGame({game:updated,expected:mode === 'normal' ? -1 : initial.rounds.length})
+      if (done) winSound()
     }
     if (snapshot.length === 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       finish(result)
@@ -129,7 +187,7 @@ export function useSpin() {
     setCurrent(last)
     const tick = (now: number) => {
       const t = Math.max(0, now - started) / (seconds * 1000)
-      if (t >= 1) return finish(result)
+      if (t >= 1) return finish(result,Math.round(now-started))
       fadeMusic((1-t)*seconds)
       const angle = settled + distance * travel(t)
       rotate(angle)
@@ -150,7 +208,7 @@ export function useSpin() {
     frame.current = requestAnimationFrame(tick)
   }
 
-  const waiting = automatic && pending && !options.error
+  const waiting = automatic && pending && !options.error && !saving
   const onTimeout = useEffectEvent(() => {
     if (waiting) advance()
   })
@@ -179,14 +237,25 @@ export function useSpin() {
   function split(value: number) {
     if (running || value === settings.split) return
     options.change({ split: value })
-    const updated = winner && layout(films, weighted, value, elimination).find(s => s.film.id === winner.film.id)
+    realign(films,value)
+  }
+
+  function realign(participants: Film[], value: number) {
+    const updated = winner && layout(participants, weighted, value, elimination).find(s => s.film.id === winner.film.id)
     const angle = updated ? -Math.PI / 2 - (updated.start + updated.end) / 2 : 0
     if (canvasRef.current) canvasRef.current.style.transform = 'rotate(' + angle + 'rad)'
     setSettled(angle)
     setWinner(updated)
   }
 
-  return { films, weighted, mode, draw, elimination, removed, pending, finished, inSession, advance, reset,
+  useEffect(() => {
+    if (mode === 'normal' && confirmed && !running && roster && roster !== catalogFilms) {
+      realign(catalogFilms,settings.split)
+      setRoster(undefined)
+    }
+  },[mode,confirmed,running,roster,catalogFilms,settings.split])
+
+  return { films, weighted, mode, draw, elimination, removed, pending, finished, inSession, advance, reset, restore, game, saving,
     automatic, setAutomatic, pause, setPause, countdown: waiting ? remaining : undefined,
     canvasRef, sectors, running, settled, start, winner, options, duration, split,
     confirmed, confirm: () => setConfirmed(true),

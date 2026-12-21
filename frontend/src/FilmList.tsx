@@ -4,6 +4,7 @@ import { IconMovie, IconPlus, IconSearch, IconTrash, IconX, IconList, IconPencil
 import { useFilms, parseTitles, searchKey, distribution, type Film } from './films'
 import { useAppearance } from './appearance'
 import FilmEditor from './FilmEditor'
+import { ListPicker } from './ListPicker'
 import s from './App.module.css'
 
 export default function FilmList() {
@@ -39,6 +40,7 @@ export default function FilmList() {
   }
 
   return <section className={s.library} aria-label="Управление фильмами">
+    <ListPicker/>
     <div className={s.tools}>
       <form onSubmit={event => { event.preventDefault(); submit(title) }}>
         <TextInput ref={input} value={title} placeholder="Название фильма" aria-label="Название фильма"

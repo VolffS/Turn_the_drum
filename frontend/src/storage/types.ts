@@ -23,10 +23,14 @@ export type FilmList = {
 export type Preferences = { presets: { items: import('../presets').Preset[] }; spin: Settings; sound: Levels }
 
 export interface StorageAdapter {
+  getHistory(): Promise<import('../results').HistoryRecord[]>
+  removeHistory(ids:string[]): Promise<void>
+  getDrafts(): Promise<import('../history').Game[]>
+  changeGame(change: import('../history').Change): Promise<void>
   readonly context: StorageContext
   getLists(): Promise<FilmList[]>
   getList(id?: string): Promise<FilmList>
-  saveList(list: FilmList): Promise<void>
+  saveList(list: FilmList, select?: boolean): Promise<void>
   selectList(id: string): Promise<void>
   deleteList(id: string): Promise<void>
   getSettings<K extends keyof Preferences>(group: K, options?: { readonly: boolean }): Promise<Preferences[K] | undefined>

@@ -16,6 +16,10 @@ export function drawBracket(source:Film[]):Bracket {
     active[i] = active[j]
     active[j] = temp
   }
+  return bracketFromOrder(active)
+}
+
+export function bracketFromOrder(active:Film[]):Bracket {
   const rounds:Match[][] = []
   const size = 2 ** Math.ceil(Math.log2(Math.max(2,active.length)))
   for (let n=size/2;n>=1;n/=2) rounds.push(Array.from({length:n},()=>({pair:[]})))

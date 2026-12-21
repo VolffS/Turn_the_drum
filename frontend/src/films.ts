@@ -52,11 +52,51 @@ export function distribution(films: Film[], weighted: boolean, elimination = fal
 
 type State = { films: Film[]; weighted: boolean }
 let active: FilmList | undefined
+export type ListAction = 'create' | 'copy' | 'rename' | 'delete' | 'select'
+export const undoMs = 8000
+let undoTimer: number | undefined
+
+function dismiss() {
+  window.clearTimeout(undoTimer)
+  useFilms.setState({ deleted:undefined })
+}
+
+async function loadCatalog() {
+  const list = await storage.getList()
+  const lists = await storage.getLists()
+  if (active?.id !== list.id) dismiss()
+  active = list
+  useFilms.setState({ lists, listId:list.id, films:list.films, weighted:list.weighted, warning:'' })
+}
+
+export async function changeList(action: ListAction, value = '') {
+  const current = active
+  if (!current || useFilms.getState().busy) return
+  useFilms.setState({ busy:true })
+  try {
+    const now = new Date().toISOString()
+    if (action === 'select') await storage.selectList(value)
+    else if (action === 'delete') await storage.deleteList(current.id)
+    else if (action === 'rename') await storage.saveList({...current,name:clean(value),updatedAt:now},true)
+    else {
+      const copy = action === 'copy'
+      await storage.saveList({
+        id:newId(), name:clean(value), createdAt:now, updatedAt:now,
+        weighted:copy && current.weighted,
+        films:copy ? current.films.map(f => ({...f,id:newId()})) : [],
+      },true)
+    }
+    await loadCatalog()
+  } catch {
+    useFilms.setState({ warning:'Не удалось обновить списки. Проверьте хранилище и перезагрузите страницу.' })
+  } finally {
+    useFilms.setState({ busy:false })
+  }
+}
 
 export async function restoreFilms() {
   try {
-    active = await storage.getList()
-    useFilms.setState({ films:active.films, weighted:active.weighted })
+    await loadCatalog()
   } catch (error) {
     active = undefined
     const list = error instanceof MigrationError ? error.list : undefined
@@ -72,6 +112,7 @@ function save(films: Film[], weighted: boolean) {
   if (active) {
     const list = { ...active, films, weighted, updatedAt:new Date().toISOString() }
     active = list
+    useFilms.setState(s => ({ lists:s.lists.map(item => item.id === list.id ? list : item) }))
     void storage.saveList(list).then(() => {
       if (active === list) useFilms.setState({ warning:'' })
     }).catch(() => {
@@ -82,13 +123,19 @@ function save(films: Film[], weighted: boolean) {
 }
 
 export const useFilms = create<State & {
+  lists: FilmList[]
+  listId: string
+  busy: boolean
+  deleted?: { film:Film; index:number; expires:number }
+  dismiss: () => void
+  undo: () => void
   setWeighted: (weighted: boolean) => void
   update: (film: Film) => void
   warning: string
   add: (text: string) => number
   remove: (id: string) => void
 }>((set, get) => ({
-  films:[], weighted:false, warning:'',
+  films:[], weighted:false, warning:'', lists:[], listId:'', busy:false, dismiss,
   add(text) {
     const films = get().films
     const { titles } = parseTitles(text, films)
@@ -105,5 +152,23 @@ export const useFilms = create<State & {
   setWeighted: weighted => set(save(get().films, weighted)),
   update: film => set(save(get().films.map(f => f.id === film.id
     ? { ...film, title: clean(film.title) } : f), get().weighted)),
-  remove: id => set(save(get().films.filter(f => f.id !== id), get().weighted)),
+  remove(id) {
+    const { films, weighted } = get()
+    const index = films.findIndex(f => f.id === id)
+    if (index < 0) return
+    window.clearTimeout(undoTimer)
+    undoTimer = window.setTimeout(dismiss, undoMs)
+    set({ ...save(films.filter(f => f.id !== id), weighted),
+      deleted:{ film:films[index], index, expires:Date.now()+undoMs } })
+  },
+  undo() {
+    const { deleted, films, weighted, busy } = get()
+    if (!deleted || busy) return
+    if (Date.now() >= deleted.expires) return dismiss()
+    if (films.some(f => searchKey(f.title) === searchKey(deleted.film.title))) return
+    const restored = films.slice()
+    restored.splice(deleted.index,0,deleted.film)
+    dismiss()
+    set(save(restored,weighted))
+  },
 }))
