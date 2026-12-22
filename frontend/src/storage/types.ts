@@ -9,6 +9,8 @@ export type StorageContext = {
   scopeId?: string
 }
 export type DevicePreferences = {
+  textSize?: 100 | 115 | 130
+  highContrast?: boolean
   mode: StorageContext['mode']
   wheelControls?: { center:boolean; volume:boolean }
   localOverrides: Array<'appearance' | 'sound' | 'spin'>

@@ -15,6 +15,8 @@ import { useQuota, audioBytes, galleryBytes } from './storage/quota'
 import { storage } from './storage'
 import { checkConnection, useConnection } from './storage/server'
 import { StorageError } from './StorageSettings'
+import { applyAccessibility } from './AccessibilitySettings'
+import './contrast.css'
 
 const theme = createTheme({
   fontFamily: 'Manrope Variable, sans-serif',
@@ -22,6 +24,7 @@ const theme = createTheme({
   primaryColor: 'blue',
 })
 
+applyAccessibility()
 const root = createRoot(document.getElementById('root')!)
 async function start() {
   if (storage.context.mode === 'server') {

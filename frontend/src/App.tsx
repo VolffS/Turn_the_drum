@@ -98,6 +98,10 @@ const Participants = React.memo(function Participants({ locked, films, weighted,
   </aside>
 })
 
+function SpaceKey() {
+  return <kbd className={s.spaceKey} aria-hidden="true">Space</kbd>
+}
+
 function Winner({ spin }: { spin: Spin }) {
   const chances = useAppearance(state => state.theme.chances)
   const { winner, sectors, options, start, confirm } = spin
@@ -111,8 +115,8 @@ function Winner({ spin }: { spin: Spin }) {
     <div className={s.actions}>
       {spin.countdown !== undefined ? <button className={spin.draw ? undefined : s.advance} onClick={()=>spin.setAutomatic(false)}>
         Остановить авто · {spin.countdown} с
-      </button> : <button className={s.advance} onClick={spin.advance}>
-        {spin.draw ? 'Следующая пара' : 'Подтвердить'}
+      </button> : <button className={s.advance} onClick={spin.advance} aria-keyshortcuts="Space">
+        {spin.draw ? 'Следующая пара' : 'Подтвердить'}<SpaceKey/>
       </button>}
     </div>
   </section>
@@ -122,7 +126,7 @@ function Winner({ spin }: { spin: Spin }) {
       <h2 title={winner.film.title}>{winner.film.title}</h2>
     </div>
     <div className={s.actions}>
-      <button onClick={confirm}>Подтвердить</button>
+      <button onClick={confirm} aria-keyshortcuts="Space">Подтвердить<SpaceKey/></button>
       {!spin.draw && sectors.length > 1 && <>
         <button disabled={!!options.error} onClick={() => start()}>Ещё раз</button>
         <button disabled={!!options.error} onClick={() => start(true)}>Исключить и повторить</button>
@@ -136,7 +140,9 @@ function Wheel({ spin }: { spin: Spin }) {
   const first = spin.pointed?.film
   return <section className={s.stage}>
     <strong title={first?.title}>{first?.title ?? (films.length ? "Нет активных участников" : "Добавьте участников")}</strong>
-    <WheelDisc spin={spin} center={<CenterPreview/>} result={<Winner spin={spin}/>}/>
+    <div className={s.wheelArea}>
+      <WheelDisc spin={spin} center={<CenterPreview/>} result={<Winner spin={spin}/>}/>
+    </div>
   </section>
 }
 
@@ -187,6 +193,42 @@ function Controls({ spin }: { spin: Spin }) {
   const { center, chances } = useAppearance(state => state.theme)
   const CenterIcon = icons[center]
   const { running, winner, sectors, start } = spin
+  const launchButton = React.useRef<HTMLButtonElement>(null)
+  const disabled = running || !sectors.length || (!spin.pending && !spin.finished && !!spin.options.error)
+  const showingResult = !!winner && !spin.confirmed
+  const primaryShortcut = !disabled && (!showingResult || spin.pending)
+  const handleSpace = React.useEffectEvent((event: KeyboardEvent, button: HTMLButtonElement) => {
+    if (running || spin.saving || (!showingResult && disabled)) return false
+    event.preventDefault()
+    if (spin.pending) spin.advance()
+    else if (showingResult) spin.confirm()
+    else button.click()
+    return true
+  })
+  React.useEffect(() => {
+    let held = false
+    function release(event: KeyboardEvent) {
+      if (event.code === 'Space') held = false
+    }
+    function onSpace(event: KeyboardEvent) {
+      if (event.code !== 'Space' || event.defaultPrevented || event.isComposing ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      const button = launchButton.current
+      if (!button || (event.target !== document.body && event.target !== button) || document.body.isContentEditable ||
+          button.closest('[inert]') || document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]')) return
+      if (event.repeat) {
+        if (held) event.preventDefault()
+        return
+      }
+      held = handleSpace(event, button)
+    }
+    window.addEventListener('keydown', onSpace)
+    window.addEventListener('keyup', release)
+    return () => {
+      window.removeEventListener('keydown', onSpace)
+      window.removeEventListener('keyup', release)
+    }
+  }, [])
   const { settings, error, warning } = spin.options
   const duration = running ? spin.duration : settings.random
     ? settings.min + '–' + settings.max : settings.fixed
@@ -244,9 +286,11 @@ function Controls({ spin }: { spin: Spin }) {
         <ol>{spin.removed.map(f=><li key={f.id}>{f.title}</li>)}</ol>
       </details>}
     </div>}
-    <Button fullWidth className={s.primary} size="lg" disabled={running || !sectors.length || (!spin.pending && !spin.finished && !!spin.options.error)}
+    <Button ref={launchButton} fullWidth className={s.primary} size="lg" disabled={disabled}
+      aria-keyshortcuts={primaryShortcut ? 'Space' : undefined}
       onClick={() => spin.pending ? spin.advance() : spin.finished ? spin.reset() : start()} leftSection={<IconPlayerPlayFilled size={18}/>}>
       {running ? 'Вращение…' : spin.countdown !== undefined ? (spin.draw ? 'Следующая пара' : 'Крутить сейчас') : next}
+      {primaryShortcut && <SpaceKey/>}
     </Button>
     {spin.inSession && !spin.finished && <button className={s.edit} disabled={running} onClick={()=>spin.reset()}>
       Сбросить игру

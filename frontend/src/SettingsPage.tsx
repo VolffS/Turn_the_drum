@@ -1,5 +1,6 @@
 import { useFilms } from './films'
 import ListSettings from './ListSettings'
+import AccessibilitySettings from './AccessibilitySettings'
 import { WheelControlSwitch } from './WheelControls'
 import { confirmRemoval } from './presets'
 import React, { useRef, useState } from 'react'
@@ -9,7 +10,7 @@ import Presets from './PresetPanel'
 import EffectSettings from './EffectSettings'
 import SoundSettings from './SoundSettings'
 import { ColorInput, Switch } from '@mantine/core'
-import { IconPalette, IconPlus, IconCheck, IconWheel, IconMovie, IconSparkles,
+import { IconAccessible, IconPalette, IconPlus, IconCheck, IconWheel, IconMovie, IconSparkles,
   IconDice5, IconPhoto, IconBan, IconX, IconMusic, IconList, IconDatabase } from '@tabler/icons-react'
 import { prepareImage, useAppearance } from './appearance'
 import s from './Appearance.module.css'
@@ -107,6 +108,7 @@ const groups = [
     {id:'effects',label:'Эффекты',Icon:IconSparkles},
   ]},
   {title:'Списки', links:[{id:'lists',label:'Настройки списков',Icon:IconList}]},
+  {title:'Устройство', links:[{id:'accessibility',label:'Доступность',Icon:IconAccessible}]},
   {title:'Хранилище', links:[{id:'storage',label:'Данные и медиатека',Icon:IconDatabase}]},
 ]
 const links = groups.flatMap(group=>group.links)
@@ -196,6 +198,7 @@ export default function SettingsPage() {
       <SoundSettings/>
       <EffectSettings/>
       <ListSettings/>
+      <AccessibilitySettings/>
       <StorageSettings/>
     </div>
     <aside className={s.aside}>

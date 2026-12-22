@@ -1,0 +1,41 @@
+/* The document scope includes Mantine dialogs and menus rendered in portals. */
+html[data-high-contrast] {
+  --contrast-line:#939fb4;
+  --contrast-muted:#e0e7f2;
+  --contrast-accent:#92d5ff;
+  --contrast-selection:#103e63;
+  --mantine-color-text:#fff;
+  --mantine-color-dimmed:var(--contrast-muted);
+  --mantine-color-placeholder:#c7d2e3;
+}
+
+html[data-high-contrast] :is(input:not([type=range]), textarea, select, .mantine-Input-input) {
+  border-color:var(--contrast-line);
+  color:#fff;
+}
+html[data-high-contrast] :is(input,textarea)::placeholder {color:#c7d2e3;opacity:1}
+html[data-high-contrast] :is(.mantine-Modal-content,.mantine-Modal-header,.mantine-Popover-dropdown,.mantine-Menu-dropdown) {
+  background:#080d15;
+  color:#fff;
+  border-color:var(--contrast-line);
+}
+html[data-high-contrast] .mantine-Modal-content {outline:1px solid var(--contrast-line)}
+html[data-high-contrast] .mantine-Modal-content .mantine-Button-root:enabled {
+  border-color:var(--contrast-line);
+}
+html[data-high-contrast] .mantine-Switch-track {
+  border-color:var(--contrast-line);
+  background:#212c3e;
+}
+html[data-high-contrast] .mantine-Switch-input:checked + .mantine-Switch-track {
+  background:var(--contrast-accent);
+  border-color:var(--contrast-accent);
+}
+html[data-high-contrast] .mantine-Switch-input:checked + .mantine-Switch-track .mantine-Switch-thumb {
+  background:#05121f;
+  border-color:#05121f;
+}
+html[data-high-contrast] :is(button,a,summary,input,select,textarea,[tabindex]):focus-visible {
+  outline:3px solid #ffdf71;
+  outline-offset:2px;
+}

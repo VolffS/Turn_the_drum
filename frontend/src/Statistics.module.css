@@ -1,13 +1,13 @@
 .stats {font-variant-numeric:tabular-nums;--panel:#1e232c}
-.stats h3 {display:flex;align-items:center;gap:8px;margin:0 0 16px;font-size:16px}
+.stats h3 {display:flex;align-items:center;gap:8px;margin:0 0 16px;font-size:1rem}
 .stats .heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px}
 .stats .heading h3 {margin:0}
 .heading label,.heading input {cursor:pointer}
 .stats h3 svg,.stats .wins,.leaders b {color:var(--bright)}
 .metrics,.summary {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px}
 .metrics>div,.summary section {border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:18px}
-.metrics dt,.mode span,.explain {font-size:13px;color:var(--muted)}
-.metrics dd {margin:8px 0 0;font-size:clamp(18px,2.4cqw,26px);font-weight:800;line-height:1.25}
+.metrics dt,.mode span,.explain {font-size:0.8125rem;color:var(--muted)}
+.metrics dd {margin:8px 0 0;font-size:calc(clamp(18px,2.4cqw,26px) * var(--text-scale,1));font-weight:800;line-height:1.25}
 .summary {grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:26px}
 .leaders {max-height:156px;overflow:auto;scrollbar-color:#485063 transparent}
 .film,.mode {display:flex;align-items:center;gap:10px}
@@ -15,7 +15,7 @@
 .stats button.open:focus-visible {outline-offset:-2px}
 .open svg {flex:none;color:var(--bright)}
 .open .film {flex:1;min-width:0}
-.stats .leaders .open:only-child {font-size:18px;margin-top:24px}
+.stats .leaders .open:only-child {font-size:1.125rem;margin-top:24px}
 .stats tbody tr {cursor:pointer}
 .leaders b {white-space:nowrap}
 .film {text-align:left;font-weight:700}
@@ -32,12 +32,12 @@
 .mode:nth-of-type(3) i {background:#63d5b6}
 .scroll {overflow:auto;border:1px solid var(--line);border-radius:12px;scrollbar-color:#485063 transparent}
 .stats :focus-visible {outline:2px solid var(--bright);outline-offset:2px}
-.stats table {width:100%;border-spacing:0;font-size:14px;text-align:right}
+.stats table {width:100%;border-spacing:0;font-size:0.875rem;text-align:right}
 .stats td,.stats th {border-bottom:1px solid var(--line);padding:11px 10px}
 .stats tbody tr:last-child>* {border:0}
 .stats th:first-child {position:sticky;left:0;z-index:1;min-width:clamp(135px,23cqw,255px);max-width:320px;background:#191e26}
 .stats thead th,.stats thead th:first-child {background:#222833;padding:4px}
-.stats thead button {width:100%;justify-content:flex-end;padding:8px 5px;gap:4px;font-size:12px;white-space:nowrap}
+.stats thead button {width:100%;justify-content:flex-end;padding:8px 5px;gap:4px;font-size:0.75rem;white-space:nowrap}
 .stats th:first-child button {justify-content:flex-start}
 .stats th[aria-sort] button {color:var(--bright)}
 .stats thead button:focus-visible {outline-offset:-2px}
@@ -53,7 +53,7 @@
   .metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
   .summary {grid-template-columns:1fr}
   .metrics>div,.summary section {padding:12px}
-  .stats .leaders .open:only-child {margin:0;font-size:16px}
+  .stats .leaders .open:only-child {margin:0;font-size:1rem}
   .stats th:first-child {max-width:38cqw;min-width:120px}
   .stats td {padding:10px 6px}
 }
@@ -61,5 +61,5 @@
   .metrics,.summary {gap:7px}
   .mode {gap:5px}
   .mode span:first-child {width:75px}
-  .metrics dt,.mode span {font-size:12px}
+  .metrics dt,.mode span {font-size:0.75rem}
 }
