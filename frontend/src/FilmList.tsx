@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { Button, Modal, Switch, Textarea, TextInput } from '@mantine/core'
-import { IconMovie, IconPlus, IconSearch, IconTrash, IconX, IconList, IconPencil } from '@tabler/icons-react'
+import { IconPlus, IconSearch, IconTrash, IconX, IconList, IconPencil } from '@tabler/icons-react'
 import { useFilms, parseTitles, searchKey, distribution, type Film } from './films'
 import { useAppearance } from './appearance'
 import FilmEditor from './FilmEditor'
@@ -25,7 +25,7 @@ export default function FilmList() {
 
   function submit(text: string) {
     if (!add(text)) {
-      setError(text.trim() ? 'Этот фильм уже есть в списке' : 'Введите название фильма')
+      setError(text.trim() ? 'Такая запись уже есть в списке' : 'Введите название')
       input.current?.focus()
       return
     }
@@ -39,11 +39,11 @@ export default function FilmList() {
     })
   }
 
-  return <section className={s.library} aria-label="Управление фильмами">
+  return <section className={s.library} aria-label="Управление участниками">
     <ListPicker/>
     <div className={s.tools}>
       <form onSubmit={event => { event.preventDefault(); submit(title) }}>
-        <TextInput ref={input} value={title} placeholder="Название фильма" aria-label="Название фильма"
+        <TextInput ref={input} value={title} placeholder="Название" aria-label="Название"
           aria-required="true" size="md" error={error || undefined}
           onChange={event => { setTitle(event.target.value); setError('') }}
           onPaste={event => {
@@ -53,7 +53,7 @@ export default function FilmList() {
               setBatch(text)
             }
           }}/>
-        <Button type="submit" className={s.primary} leftSection={<IconPlus size={19}/>} size="md">Добавить фильм</Button>
+        <Button type="submit" className={s.primary} leftSection={<IconPlus size={19}/>} size="md">Добавить</Button>
         <button type="button" className={s.batch} onClick={() => setBatch('')}><IconList size={19}/>Списком</button>
       </form>
       <TextInput ref={search} value={query} onChange={event => setQuery(event.target.value)}
@@ -65,7 +65,7 @@ export default function FilmList() {
     </div>
     <div className={s.summary}>
       <div role="status">
-        {filter ? 'Найдено ' + visible.length + ' из ' + films.length : 'Всего фильмов · ' + films.length}
+        {filter ? 'Найдено ' + visible.length + ' из ' + films.length : 'Всего участников · ' + films.length}
         {'　В колесе · ' + active.length}
       </div>
       {chances && <Switch label="Учитывать веса" color={accent} checked={weighted} onChange={event => setWeighted(event.currentTarget.checked)}/>}
@@ -80,15 +80,15 @@ export default function FilmList() {
         {chances && <span className={s.weight} title={String(weight)}>Вес · {String(weight).replace('.', ',')}</span>}
         <b className={s.chance} style={chances ? undefined : {marginLeft:'auto'}}>{enabled ? (chances ? chance(film) : '') : 'Вне игры'}</b>
         <div className={s.toggle}>
-          <Switch checked={enabled} aria-label={'Участие фильма «'+title+'»'}
+          <Switch checked={enabled} aria-label={'Участие в игре для «'+title+'»'}
             title={enabled ? 'Временно исключить' : 'Вернуть в колесо'}
             onChange={() => update({...film, enabled: !enabled})}/>
         </div>
         <button className={s.pencil} title={chances ? 'Изменить название, вес и цвет' : 'Изменить название и цвет'}
-          aria-label={'Изменить фильм «'+title+'»'} onClick={() => setEditing(film)}>
+          aria-label={'Изменить запись «'+title+'»'} onClick={() => setEditing(film)}>
           <IconPencil size={19}/>
         </button>
-        <button className={s.remove} aria-label={'Удалить фильм «'+title+'»'} onClick={event => {
+        <button className={s.remove} aria-label={'Удалить запись «'+title+'»'} onClick={event => {
           const row = event.currentTarget.closest('li')
           const next = row?.nextElementSibling ?? row?.previousElementSibling
           remove(id)
@@ -97,14 +97,14 @@ export default function FilmList() {
         }}><IconTrash size={19}/></button>
       </li>})}
     </ol> : <div className={s.empty}>
-      {filter ? <IconSearch size={38}/> : <IconMovie size={40}/>}
+      {filter ? <IconSearch size={38}/> : <IconList size={40}/>}
       <h2>{filter ? 'Ничего не найдено' : 'Список пока пуст'}</h2>
-      <p>{filter ? 'Попробуйте другое название или очистите поиск.' : 'Введите название и нажмите Enter или вставьте сразу несколько фильмов, по одному в строке.'}</p>
+      <p>{filter ? 'Измените запрос или очистите поиск.' : 'Введите название и нажмите Enter. Чтобы добавить несколько участников, вставьте список по одному в строке.'}</p>
     </div>}
-    <Modal opened={batch !== null} onClose={() => setBatch(null)} centered title="Добавить фильмы списком"
+    <Modal opened={batch !== null} onClose={() => setBatch(null)} centered title="Добавить участников списком"
       closeButtonProps={{'aria-label':'Закрыть'}} size="lg">
-      <Textarea data-autofocus label="По одному фильму в строке" value={batch ?? ''} minRows={6} autosize maxRows={10}
-        placeholder={'Интерстеллар\nДюна\nНачало'} onChange={event => setBatch(event.target.value)}/>
+      <Textarea data-autofocus label="По одному участнику в строке" value={batch ?? ''} minRows={6} autosize maxRows={10}
+        placeholder={'Интерстеллар\nАтака титанов\nШерлок'} onChange={event => setBatch(event.target.value)}/>
       <p role="status">К добавлению · {titles.length}　Пропущено повторов · {duplicates}</p>
       {titles.length > 0 && <ol className={s.preview}>{titles.map(name => <li key={name}>{name}</li>)}</ol>}
       <Button fullWidth disabled={!titles.length} onClick={() => submit(batch ?? '')}>Добавить ({titles.length})</Button>

@@ -1,3 +1,4 @@
+import { globalStyle, globalSelection } from './globalStyle'
 import { storage } from './storage'
 import { checkAddition, MediaLimitError } from './storage/quota'
 import { create } from 'zustand'
@@ -19,7 +20,9 @@ export async function restoreTracks() {
 export async function commit(library:AudioLibrary) {
   useTrack.setState({warning:'', busy:true})
   try {
-    await storage.saveTracks(library)
+    const saved = globalStyle ? {...library,selected:globalSelection(library.files)} : library
+    if (!globalStyle || library.files !== useTrack.getState().files) await storage.saveTracks(saved)
+    if (globalStyle) globalStyle.tracks = saved
     useTrack.setState(library)
     return true
   } catch (error) {

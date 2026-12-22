@@ -7,7 +7,7 @@ export function layout(films: Film[], weighted: boolean, split: number, eliminat
   const { active, probability, chance } = distribution(films, weighted, elimination)
   if (!active.length) return []
   const largest = active.reduce((max, film) => Math.max(max, probability(film)), 0)
-  // Разносим копии по кругу, сохраняя исходный номер и суммарный угол фильма.
+  // Разносим копии по кругу, сохраняя исходный номер и суммарный угол участника.
   const parts = active.flatMap((film, index) => {
     const p = probability(film)
     const count = active.length === 1 ? 1 : 1 + Math.round(split * p / largest)

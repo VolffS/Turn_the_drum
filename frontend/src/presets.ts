@@ -1,9 +1,11 @@
+import { create } from 'zustand'
+import { parseEffects } from './appearanceFormat'
 import { includeFile } from './audioFiles'
 import { storage } from './storage'
 import { useAppearance, parseAppearance, flushAppearance, type Appearance } from './appearance'
 import { commit, validate, useTrack, type Channel } from './audioLibrary'
-import { useSound, changeSound, stopPreview, type Levels } from './wheelAudio'
-import { currentSpin, applySpin, type Settings } from './spinSettings'
+import { globalStyle, rememberStyle } from './globalStyle'
+import { levels, useSound, changeSound, stopPreview, type Levels } from './wheelAudio'
 import { checkAddition, imageBytes, MB } from './storage/quota'
 
 const channels: Channel[] = ['music','mechanics','victory']
@@ -11,7 +13,6 @@ type AudioMap<T> = Record<Channel,T>
 export type Preset = {
   name:string
   theme:Appearance
-  spin:Settings
   sound:Levels
   audio:AudioMap<string>
 }
@@ -78,17 +79,6 @@ export function appearanceDiffers(theme:Appearance,target:Appearance) {
     (theme.center === 5 && key(image) !== target.image)
 }
 
-export async function differs(p:Preset) {
-  const {theme} = useAppearance.getState()
-  const tracks = useTrack.getState()
-  if (!same(p.spin,currentSpin()) || !same(p.sound,useSound.getState())) return true
-  for (const c of channels) {
-    const file = tracks.files[tracks.selected[c]]
-    if ((file ? await fileKey(file) : '') !== p.audio[c]) return true
-  }
-  return appearanceDiffers(theme,p.theme)
-}
-
 export async function capture(name:string) {
   const {theme} = useAppearance.getState()
   const tracks = useTrack.getState()
@@ -97,7 +87,7 @@ export async function capture(name:string) {
     const file = tracks.files[tracks.selected[c]]
     audio[c] = file ? await fileKey(file) : ''
   }
-  return {name, spin:currentSpin(), sound:useSound.getState(), audio,
+  return {name, sound:useSound.getState(), audio,
     theme:{...theme,photo:theme.background === 'custom' ? key(theme.photo) : '',
       image:theme.center === 5 ? key(theme.image) : ''}}
 }
@@ -134,6 +124,135 @@ async function resolve(p:Preset, incoming?:Bundle) {
   return {theme,files}
 }
 
+export const usePresets = create(() => ({
+  items:undefined as Preset[] | undefined,
+  editing:undefined as Preset | undefined,
+  saving:false,
+  warning:'',
+}))
+
+let pendingRead:Promise<Preset[]> | undefined
+export function readPresets() {
+  pendingRead ??= loadPresets().finally(()=>{pendingRead = undefined})
+  return pendingRead
+}
+
+async function loadPresets() {
+  usePresets.setState({items:undefined})
+  const data = await storage.getSettings('presets')
+  const items = (data?.items ?? []).map(({name,theme,sound,audio}) => ({
+    name,theme:{...theme,...parseEffects(theme)},sound,audio,
+  }))
+  usePresets.setState({items})
+  return items
+}
+
+// Keep the initial version for “Сбросить оформление”. The library holds live values.
+export function startEditing(editing?:Preset) {
+  usePresets.setState({editing})
+}
+
+let pendingSave:Promise<void> | undefined
+let changed = false
+let mediaChanged = false
+
+export function flushPresets() { return pendingSave }
+
+function scheduleSave(media:boolean) {
+  const {editing} = usePresets.getState()
+  if (!editing) return
+  changed = true
+  mediaChanged ||= media
+  if (pendingSave) return
+  usePresets.setState({saving:true})
+  pendingSave = Promise.resolve().then(async()=>{
+    // Merge slider events that arrive while a previous write is in flight.
+    while (changed) {
+      changed = false
+      const {items} = usePresets.getState()
+      const current = items?.find(item=>item.name === editing.name)
+      if (!current || !items) throw new Error()
+      const captureMedia = mediaChanged
+      mediaChanged = false
+      const updated = captureMedia ? await capture(editing.name) : {...current,sound:useSound.getState()}
+      if (captureMedia) {
+        await flushAppearance()
+        if (useAppearance.getState().warning) throw new Error()
+      }
+      const next = items.map(item=>item === current ? updated : item)
+      await storage.saveSettings('presets',{items:next})
+      usePresets.setState({items:next,warning:''})
+    }
+  }).catch(()=>{
+    changed = false
+    mediaChanged = true
+    usePresets.setState({warning:'Не удалось сохранить пресет «'+editing.name+'». Проверьте хранилище.'})
+  }).finally(()=>{
+    pendingSave = undefined
+    usePresets.setState({saving:false})
+  })
+}
+
+export function watchPresetChanges() {
+  useAppearance.subscribe((next,prev)=>{
+    if (next.theme !== prev.theme) scheduleSave(true)
+  })
+  useSound.subscribe(()=>scheduleSave(false))
+  useTrack.subscribe((next,prev)=>{
+    if (channels.some(c=>next.files[next.selected[c]] !== prev.files[prev.selected[c]])) scheduleSave(true)
+  })
+}
+
+async function restorePreset(preset:Preset) {
+  const result = await resolve(preset)
+  const {files,selected} = useTrack.getState()
+  const next = {...selected}
+  for (const channel of channels) {
+    const file = result.files[channel]
+    next[channel] = file ? files.indexOf(file) : -1
+  }
+  stopPreview()
+  useAppearance.setState({theme:result.theme})
+  useTrack.setState({selected:next})
+  useSound.setState(preset.sound)
+  levels()
+  startEditing(preset)
+}
+
+function restoreGlobalStyle() {
+  if (!globalStyle) return
+  stopPreview()
+  useAppearance.setState({theme:globalStyle.theme})
+  useTrack.setState({selected:globalStyle.tracks.selected})
+  useSound.setState(globalStyle.sound)
+  levels()
+}
+
+export async function activatePreset(name?:string) {
+  await flushPresets()
+  startEditing()
+  stopPreview()
+  if (!name) {
+    if (globalStyle) restoreGlobalStyle()
+    rememberStyle()
+    return ''
+  }
+  // Keep the previous theme visible while resolving media for the next list.
+  if (!globalStyle) {
+    const {files,selected} = useTrack.getState()
+    rememberStyle({theme:useAppearance.getState().theme, sound:useSound.getState(), tracks:{files,selected}})
+  }
+  try {
+    const preset = (await readPresets()).find(item => item.name === name)
+    if (!preset) throw new Error()
+    await restorePreset(preset)
+    return ''
+  } catch {
+    restoreGlobalStyle()
+    return 'Пресет «'+name+'» или его файлы недоступны. Временно используются глобальные настройки.'
+  }
+}
+
 export async function apply(p:Preset,incoming?:Bundle) {
   const {theme,files} = await resolve(p,incoming)
   const gallery = useAppearance.getState()
@@ -148,14 +267,14 @@ export async function apply(p:Preset,incoming?:Bundle) {
   }
   for (const f of list.slice(tracks.files.length)) bytes += f.size
   checkAddition(bytes)
+  startEditing()
   stopPreview()
   gallery.change(theme)
   await flushAppearance()
   if (useAppearance.getState().warning) throw new Error(useAppearance.getState().warning)
   if (!same(tracks.selected,selected) && !await commit({files:list,selected}))
     throw new Error(useTrack.getState().warning)
-  await applySpin(p.spin)
-  changeSound(p.sound)
+  await changeSound(p.sound)
 }
 
 // Versioned JSON header followed by raw audio, avoiding large base64 copies of tracks.
@@ -170,7 +289,7 @@ export async function download(p:Preset) {
     parts.push(file)
     return {name:file.name,size:file.size}
   })
-  const header = new TextEncoder().encode(JSON.stringify({...p,theme,audio,format:'drum-2'}))
+  const header = new TextEncoder().encode(JSON.stringify({name:p.name,sound:p.sound,theme,audio,format:'drum-3'}))
   const length = new DataView(new ArrayBuffer(4))
   length.setUint32(0,header.length)
   const url = URL.createObjectURL(new Blob([length,header,...parts]))
@@ -198,13 +317,10 @@ export async function unpack(file:File):Promise<{theme:Appearance; preset?:undef
     if (Math.max(img.width,img.height) > (src.startsWith('data:image/gif') ? 4096 : 1920)) throw new Error()
   }
   if (legacy) return {theme}
-  if (!['drum-1','drum-2'].includes(data.format) || !Array.isArray(data.audio) || data.audio.length !== 3 ||
+  if (!['drum-1','drum-2','drum-3'].includes(data.format) || !Array.isArray(data.audio) || data.audio.length !== 3 ||
       typeof data.name !== 'string' || !data.name.trim() || data.name.length > 60) throw new Error()
-  const {random,fixed,min,max,split} = data.spin
   const {muted,volume,music,mechanics,victory} = data.sound
-  if (typeof random !== 'boolean' || !Number.isInteger(split) || split<0 || split>9 ||
-      ![fixed,min,max].every(x => typeof x === 'string' && /^\d+$/.test(x) && +x>=1 && +x<=120) ||
-      +min>+max || typeof muted !== 'boolean' ||
+  if (typeof muted !== 'boolean' ||
       ![volume,music,mechanics,victory].every(x => Number.isInteger(x) && x>=0 && x<=100)) throw new Error()
   if ((theme.background !== 'custom' && theme.photo) || (theme.center !== 5 && theme.image)) throw new Error()
   const files:Bundle['files'] = {}
@@ -214,7 +330,7 @@ export async function unpack(file:File):Promise<{theme:Appearance; preset?:undef
     const entry = data.audio[i]
     audio[c]=''
     if (entry === null) continue
-    if (data.format === 'drum-2' && Number.isInteger(entry.reference)) {
+    if (data.format !== 'drum-1' && Number.isInteger(entry.reference)) {
       const file = parts[entry.reference]
       if (!file) throw new Error()
       files[c]=file
@@ -234,7 +350,7 @@ export async function unpack(file:File):Promise<{theme:Appearance; preset?:undef
     audio[c]=await fileKey(f)
   }
   if (offset !== file.size) throw new Error()
-  const preset:Preset = {name:data.name.trim(),spin:{random,fixed,min,max,split},
+  const preset:Preset = {name:data.name.trim(),
     sound:{muted,volume,music,mechanics,victory},audio,
     theme:{...theme,photo:key(theme.photo),image:key(theme.image)}}
   return {preset,theme,files}

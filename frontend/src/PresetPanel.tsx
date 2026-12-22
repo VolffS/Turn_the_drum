@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { useSound } from './wheelAudio'
+import { unlinkPreset, useFilms } from './films'
 import { IconDownload, IconUpload, IconRefresh } from '@tabler/icons-react'
 import { defaults, useAppearance } from './appearance'
 import { useTrack } from './audioLibrary'
 import { storage } from './storage'
-import { apply, appearanceDiffers, resolveTheme, capture, differs, download, unpack, type Preset } from './presets'
+import { readPresets, startEditing, usePresets, apply, appearanceDiffers, resolveTheme, capture, download, unpack, type Preset } from './presets'
 import s from './Appearance.module.css'
 
 function builtin(value:string) {
@@ -12,42 +12,28 @@ function builtin(value:string) {
 }
 
 export default function Presets({clearDraft}:{clearDraft:()=>void}) {
-  const [items,setItems] = useState<Preset[]>()
-  const [selection,select] = useState('')
+  const {items,editing,saving} = usePresets()
+  const linked = useFilms(state=>state.lists.find(item=>item.id === state.listId)?.preset)
+  const [selection,select] = useState(editing ? 'saved:'+editing.name : '')
   const [name,setName] = useState('')
-  const [changed,setChanged] = useState<Preset>()
   const [message,setMessage] = useState({text:'',error:false})
   function tell(text:string,error=false) { setMessage({text,error}) }
   const [busy,setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const theme = useAppearance(state => state.theme)
-  const sound = useSound()
-  const files = useTrack(state => state.files)
-  const choices = useTrack(state => state.selected)
   const loading = useTrack(state => state.busy)
   const selected = items?.find(p => 'saved:'+p.name === selection)
   const canReset = useMemo(()=>Boolean(selection) &&
-    appearanceDiffers(theme,selected?.theme ?? builtin(selection)),[theme,selection,selected])
-  const disabled = busy || loading || !items
+    appearanceDiffers(theme,editing?.theme ?? builtin(selection)),[theme,selection,editing])
+  const uploading = useAppearance(state=>state.pendingUploads > 0)
+  const disabled = busy || saving || loading || uploading || !items
 
   useEffect(() => {
     let active = true
-    storage.getSettings('presets').then(data => {
-      if (active) setItems(data?.items ?? [])
-    }).catch(() => { if (active) tell('Не удалось открыть пресеты.',true) })
+    if (usePresets.getState().editing) return
+    void readPresets().catch(() => { if (active) tell('Не удалось открыть пресеты.',true) })
     return () => {active=false}
   },[])
-
-  useEffect(() => {
-    if (!selected || disabled) return
-    let active = true
-    void differs(selected).then(different => {
-      if (active) setChanged(different ? selected : undefined)
-    }).catch(() => {
-      if (active) { setChanged(undefined); tell('Не удалось сравнить настройки пресета.',true) }
-    })
-    return () => {active=false}
-  },[selected,disabled,theme,sound,files,choices])
 
   useEffect(() => {
     if (!message.text || message.error || busy) return
@@ -58,16 +44,21 @@ export default function Presets({clearDraft}:{clearDraft:()=>void}) {
   async function run(action:()=>Promise<string>) {
     if (disabled) return
     setBusy(true)
+    useFilms.setState({busy:true})
     tell('Подождите…')
     try { tell(await action()) }
-    catch (error) { tell(error instanceof Error && error.message || 'Не удалось сохранить изменения.',true) }
-    finally { setBusy(false) }
+    catch (error) {
+      if (!usePresets.getState().editing && selected) select('')
+      tell(error instanceof Error && error.message || 'Не удалось сохранить изменения.',true)
+    }
+    finally { useFilms.setState({busy:false}); setBusy(false) }
   }
   async function save(next:Preset[],chosen?:Preset) {
     await storage.saveSettings('presets',{items:next})
-    setItems(next)
+    usePresets.setState({items:next})
+    startEditing(chosen)
     select(chosen ? 'saved:'+chosen.name : '')
-    setChanged(undefined)
+    if (chosen && chosen.name === linked) useFilms.setState({presetWarning:''})
     setName('')
   }
   function unique(base:string) {
@@ -81,28 +72,31 @@ export default function Presets({clearDraft}:{clearDraft:()=>void}) {
   async function load(file:File) {
     const data = await unpack(file).catch(()=>{throw new Error('Проверьте файл .drum или JSON оформления.')})
     if (!data.preset) {
+      startEditing()
       useAppearance.getState().change(data.theme)
       select('')
       return 'Оформление импортировано'
     }
     const p = {...data.preset,name:unique(data.preset.name)}
     await apply(p,data)
-    await save([...items!,p],p)
+    await save([...usePresets.getState().items!,p],p)
     return 'Импортирован и применён «'+p.name+'»'
   }
 
   function choose(value:string) {
-    setChanged(undefined)
     setName('')
-    select(value)
-    if (!value) { tell(''); return }
+    if (!value) { startEditing(); select(''); tell(''); return }
     const preset = items?.find(p => 'saved:'+p.name === value)
     void run(async()=>{
       if (preset) {
         await apply(preset)
+        startEditing(preset)
+        select(value)
         return 'Применён «'+preset.name+'»'
       }
       const {theme,change} = useAppearance.getState()
+      startEditing()
+      select(value)
       change({...builtin(value),photo:theme.photo,image:theme.image})
       return 'Оформление применено'
     })
@@ -112,7 +106,7 @@ export default function Presets({clearDraft}:{clearDraft:()=>void}) {
   <section className={s.presets} aria-busy={busy}>
     <h3>Пресеты</h3>
     <select aria-label="Пресет" disabled={disabled} value={selection}
-      onChange={e=>choose(e.target.value)}>
+      onChange={e=>choose(e.currentTarget.value)}>
       <option value="">Текущие настройки</option>
       <optgroup label="Оформление">
         <option value="plain">Классический</option><option value="stars">Космос</option>
@@ -121,19 +115,18 @@ export default function Presets({clearDraft}:{clearDraft:()=>void}) {
         {items.map(p=><option key={p.name} value={'saved:'+p.name}>{p.name}</option>)}
       </optgroup>}
     </select>
-    {selected && changed === selected && <button className={s.editPreset} disabled={disabled} onClick={()=>{
-      if (!window.confirm('Заменить настройки пресета «'+selected.name+'» текущими?')) return
-      void run(async()=>{
-        const updated = await capture(selected.name)
-        await save(items!.map(p=>p===selected ? updated : p),updated)
-        return 'Обновлён «'+selected.name+'»'
-      })
-    }}>Изменить</button>}
     {selected && <button className={s.editPreset} disabled={disabled} onClick={()=> {
-        if (window.confirm('Удалить пресет «'+selected.name+'»? Файлы останутся в медиатеке.'))
-          void run(async()=>{ await save(items!.filter(p=>p!==selected)); return 'Пресет удалён' })
+        void run(async()=>{
+          const lists = (await storage.getLists()).filter(list=>list.preset === selected.name)
+          const warning = lists.length ? '\n\nНа глобальные настройки перейдут списки ('+lists.length+'):\n'+
+            lists.map(list=>'«'+list.name+'»').join(', ') : ''
+          if (!window.confirm('Удалить пресет «'+selected.name+'»? Файлы останутся в медиатеке.'+warning)) return ''
+          if (lists.length) await unlinkPreset(selected.name)
+          await save(items!.filter(p=>p!==selected))
+          return 'Пресет удалён'
+        })
       }}>Удалить</button>}
-    {(!selected || changed === selected) && <form onSubmit={e=>{
+    <form onSubmit={e=>{
       e.preventDefault()
       void run(async()=>{
         const title = name.trim()
@@ -147,7 +140,7 @@ export default function Presets({clearDraft}:{clearDraft:()=>void}) {
       <input type="text" aria-label="Название пресета" placeholder="Название нового пресета" value={name}
         maxLength={60} disabled={disabled} onChange={e=>setName(e.target.value)}/>
       <button disabled={disabled || !name.trim()}>Сохранить как новый пресет</button>
-    </form>}
+    </form>
     <div className={s.transfer}>
       <button disabled={disabled} onClick={()=>run(async()=>{
         const p = selected ?? await capture('Мой пресет')
@@ -164,10 +157,9 @@ export default function Presets({clearDraft}:{clearDraft:()=>void}) {
     {message.text && <small className={s.notice} role={message.error ? 'alert' : 'status'}>
       {message.text}
     </small>}
-    <small>Экспорт {selected ? 'выбранного пресета' : 'текущих настроек'} с изображениями и звуками. Импорт сразу применяет настройки.</small>
   </section>
   <button className={s.clear} disabled={disabled || !canReset} onClick={()=>run(async()=>{
-    const target = selected ? resolveTheme(selected) : builtin(selection)
+    const target = editing ? resolveTheme(editing) : builtin(selection)
     clearDraft()
     useAppearance.getState().change({...target,photo:target.photo || theme.photo,image:target.image || theme.image})
     return 'Оформление восстановлено'

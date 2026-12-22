@@ -1,5 +1,5 @@
 import type { Film } from '../films'
-import type { Settings } from '../spinSettings'
+import type { Settings, Overrides } from '../gameSettings'
 import type { Levels } from '../wheelAudio'
 import type { Saved } from '../appearanceFormat'
 import type { AudioLibrary } from '../audioFiles'
@@ -10,9 +10,12 @@ export type StorageContext = {
 }
 export type DevicePreferences = {
   mode: StorageContext['mode']
+  wheelControls?: { center:boolean; volume:boolean }
   localOverrides: Array<'appearance' | 'sound' | 'spin'>
 }
 export type FilmList = {
+  preset?: string
+  gameSettings?: Overrides
   id: string
   name: string
   createdAt: string
@@ -32,6 +35,7 @@ export interface StorageAdapter {
   getList(id?: string): Promise<FilmList>
   saveList(list: FilmList, select?: boolean): Promise<void>
   selectList(id: string): Promise<void>
+  unlinkPreset(name: string): Promise<void>
   deleteList(id: string): Promise<void>
   getSettings<K extends keyof Preferences>(group: K, options?: { readonly: boolean }): Promise<Preferences[K] | undefined>
   saveSettings<K extends keyof Preferences>(group: K, value: Preferences[K]): Promise<void>

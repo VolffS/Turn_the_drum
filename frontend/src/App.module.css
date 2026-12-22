@@ -111,14 +111,40 @@
 .stage {display:flex;flex-direction:column;align-items:center;gap:20px;min-width:0;position:sticky;top:16px}
 .stage strong {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(22px,1.9vw,34px);letter-spacing:-.6px}
 .disc {width:min(100%,max(350px,calc(100dvh - 200px)));position:relative;filter:drop-shadow(0 14px 20px #0004)}
-.rotor {overflow:clip;border-radius:50%}
+.rotor {overflow:clip;border-radius:50%;isolation:isolate}
 .disc canvas {display:block;width:100%;height:auto;aspect-ratio:1}
+.winningSector {position:absolute;inset:0;pointer-events:none}
+.victory {position:absolute;inset:0;pointer-events:none;opacity:var(--strength,1);mask-image:radial-gradient(closest-side,black 96%,transparent)}
+.disc .departure {position:absolute;inset:0;pointer-events:none;z-index:1}
+.rotor:has(.neonCanvas) {position:relative;overflow-clip-margin:48px}
+.disc .neonCanvas {width:125%;inset:-12.5%}
+.victoryBounds {position:absolute;inset:0;pointer-events:none;overflow:clip;overflow-clip-margin:48px}
 .disc>svg {position:absolute;pointer-events:none}
-.disc>svg:first-of-type {inset:0;width:100%;overflow:visible}
+.disc>.pointer,.disc>.effects {inset:0;width:100%;overflow:visible}
+.effects {opacity:var(--strength,1)}
+.disc[data-effects=moderate] {--strength:.72}
+.disc[data-effects=minimal] {--strength:.48}
+.rim,.sweep {fill:none;stroke:var(--accent);stroke-width:3}
+.sweep {display:none;stroke:white;stroke-width:4;transform-box:fill-box;transform-origin:center}
+.disc[data-effects=full] .rim {filter:drop-shadow(0 0 5px var(--accent))}
 .participantRows .row {gap:8px;padding:0 10px}
 .number {font-variant-numeric:tabular-nums;min-width:1.2em}
 .hub {position:absolute;inset:41%;display:grid;place-items:center;overflow:hidden;border-radius:50%;pointer-events:none}
 .hub img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.disc:has(.winningSector) .winner {
+  /* Cover the full travel of the sector without resizing the result controls. */
+  background:none;
+  isolation:isolate;
+}
+.disc:has(.winningSector) .winner::before {
+  content:"";
+  position:absolute;
+  inset:-3.4%;
+  border-radius:50%;
+  z-index:-1;
+  pointer-events:none;
+  background:radial-gradient(closest-side,#070a11fa 0%,#080b13dc 42%,#080b1399 70%,#080b1344 94%,#080b1333 100%);
+}
 .winner {
   position:absolute;
   inset:4.06%;
@@ -161,7 +187,16 @@
 .app .actions button:enabled:hover {background:#303644;filter:brightness(1.16)}
 .app .actions button:first-child:enabled:hover {background:#238447}
 @media(prefers-reduced-motion:no-preference) {
-  .winner {animation:reveal .25s ease-out}
+  .disc[data-effects] .winner {animation:reveal .25s ease-out}
+  .effects {animation:illuminate .32s ease-out}
+  .pairWinner {animation:pairAccent .65s ease-out}
+  @keyframes pairAccent {
+    35% {fill-opacity:.32;stroke-width:6}
+    100% {fill-opacity:.13;stroke-width:3}
+  }
+  .disc[data-effects=full] .sweep {display:block;animation:sweep 2.4s linear infinite}
+  @keyframes sweep {to {transform:rotate(360deg)}}
+  @keyframes illuminate {from {opacity:0}}
   @keyframes reveal {from {opacity:0} to {opacity:1}}
 }
 .app[data-bg=stars] {background-image:linear-gradient(#11131865,#11131899),url("./stars.svg");background-size:auto,510px 360px}
@@ -176,6 +211,10 @@
 .sections {margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .sections [role=alert] {color:#ff9daf;font-size:13px}
 .section {border:1px solid var(--line);border-radius:10px;background:#191c23}
+.wheelVolume {display:grid;gap:12px;padding:2px 3px;font-size:13px}
+.wheelVolume label {display:block;margin-bottom:4px;font-weight:600}
+.wheelVolume>div>div {width:100%}
+.wheelVolume>div:first-child {padding-bottom:10px;border-bottom:1px solid var(--line)}
 .section summary {display:flex;align-items:center;gap:9px;padding:12px 10px;list-style:none;cursor:pointer;border-radius:9px;font-weight:700}
 .section summary::-webkit-details-marker {display:none}
 .section summary:hover {background:#232935}
@@ -312,6 +351,16 @@
 .seed i {height:9px;width:9px;border-radius:50%;background:#434956;flex:none}
 .seed span {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seed[data-won=true] {color:#78dfa9;font-weight:800}
+.seed[data-advanced] {color:#78dfa9}
+@media (prefers-reduced-motion:no-preference) {
+  .bracket[data-effects] .seed {transition:background-color .28s ease,color .28s ease}
+  .bracket[data-effects] li[aria-current] .seed[data-won=true],
+  .bracket[data-effects] .seed[data-advanced] {
+    background-color:color-mix(in srgb,#78dfa9 14%,transparent);
+    border-radius:5px;
+  }
+  .bracket[data-effects] .seed[data-advanced] {transition-delay:.16s}
+}
 .round .seed {grid-column:1/-1}
 .round .seed span {color:inherit}
 .round {grid-template-columns:minmax(0,1fr) auto}
@@ -325,7 +374,13 @@
 .listBar>button {height:42px;min-width:42px}
 .listBar>button:last-of-type {border-color:#38485d}
 .listActions {justify-content:flex-end;margin-top:22px}
-.quickList {width:clamp(170px,30vw,340px);min-width:0;margin-left:auto}
+.quickList {width:clamp(200px,32vw,360px);min-width:0;margin-left:auto}
+.presetName {display:block;max-width:210px;overflow-wrap:anywhere;color:#aab5c7}
+.app header .quickList small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px;padding:0 2px;background:transparent;font-size:12px}
+@media (max-width:540px) {
+  .quickList {flex:1}
+  .quickList select,.app .quickList small {font-size:12px}
+}
 .undo {
   position:fixed;bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
   width:max-content;max-width:calc(100vw - 24px);z-index:20;overflow:hidden;

@@ -1,3 +1,4 @@
+import { validOptions } from '../gameSettings'
 import type { FilmList } from './types'
 import type { Film } from '../films'
 import { newId } from '../id'
@@ -14,7 +15,7 @@ function checkFilms({ films, weighted }: Pick<FilmList, 'films' | 'weighted'>) {
         typeof f.enabled !== 'boolean' || typeof f.color !== 'string' || !/^#[a-f0-9]{6}$/i.test(f.color)) return false
     ids.add(f.id)
     return true
-  })) throw new Error('Повреждены данные фильмов')
+  })) throw new Error('Повреждены данные участников')
 }
 
 export function checkCatalog(data: Catalog) {
@@ -25,6 +26,9 @@ export function checkCatalog(data: Catalog) {
         typeof list.name !== 'string' || !list.name.trim() ||
         !Number.isFinite(Date.parse(list.createdAt)) || !Number.isFinite(Date.parse(list.updatedAt)))
       throw new Error('Повреждён список')
+    if (list.preset !== undefined && (typeof list.preset !== 'string' || !list.preset.trim() || list.preset.length > 60))
+      throw new Error('Некорректная привязка пресета')
+    if (list.gameSettings !== undefined && !validOptions(list.gameSettings)) throw new Error('Некорректные настройки игры')
     checkFilms(list)
     ids.add(list.id)
   }
@@ -66,7 +70,14 @@ export class MigrationError extends Error {
   constructor(readonly list: FilmList) { super('Не удалось сохранить новый формат') }
 }
 
+export function withoutPreset(data: Catalog, name: string): Catalog {
+  const updatedAt = new Date().toISOString()
+  return {...data, lists:data.lists.map(list => list.preset === name
+    ? {...list, preset:undefined, updatedAt} : list)}
+}
+
 export const lists = {
+  async unlinkPreset(name:string) { write(withoutPreset(read(),name)) },
   async getLists() { return read().lists },
   async getList(id?: string) {
     const data = read()

@@ -8,7 +8,7 @@ import { statistics, type FilmStats } from './gameStats'
 import s from './Statistics.module.css'
 
 const labels = {
-  title:'Фильм', games:'Участия', wins:'Победы', rate:'Доля побед',
+  title:'Название', games:'Участия', wins:'Победы', rate:'Доля побед',
 }
 type Column = keyof typeof labels
 const percent = new Intl.NumberFormat('ru',{style:'percent',maximumFractionDigits:1})
@@ -51,13 +51,13 @@ function Ranking({rows,query,hideWinners,onHide,onFilm}:Filters & {rows:FilmStat
   }
   return <section>
     <div className={s.heading}>
-      <h3>Фильмы <small role="status">{ordered.length} из {rows.length}</small></h3>
+      <h3>Участники <small role="status">{ordered.length} из {rows.length}</small></h3>
       <Switch label="Скрыть победителей" checked={hideWinners} color="var(--history-accent)"
         onChange={event=>onHide(event.currentTarget.checked)}/>
     </div>
-    {!ordered.length ? <p role="status">{hideWinners ? 'В этой выборке нет фильмов без побед.' : 'Фильмы с таким названием не найдены.'}</p> : <>
-      <div className={s.scroll} role="region" aria-label="Статистика фильмов" tabIndex={0}>
-        <table aria-label="Результаты по фильмам">
+    {!ordered.length ? <p role="status">{hideWinners ? 'В этой выборке нет участников без побед.' : 'По этому запросу никто не найден.'}</p> : <>
+      <div className={s.scroll} role="region" aria-label="Статистика участников" tabIndex={0}>
+        <table aria-label="Результаты по участникам">
           <thead><tr>{columns.map(key=>{
             const active = sort.key === key
             const Arrow = !active ? IconArrowsSort : sort.asc ? IconArrowUp : IconArrowDown
@@ -81,8 +81,8 @@ function Ranking({rows,query,hideWinners,onHide,onFilm}:Filters & {rows:FilmStat
     </>}
     <details className={s.explain}>
       <summary>Как считаются показатели</summary>
-      <p>Одна игра даёт одно участие каждому фильму. Доля побед — число итоговых побед, делённое на число участий. Одноимённые фильмы в разных списках учитываются отдельно.</p>
-      <p>Учитываются победы в завершённых играх выбранного режима за выбранный период. В турнире победу получает только чемпион. Переключатель «Скрыть победителей» оставляет в таблице фильмы с нулём побед.</p>
+      <p>Каждый участник учитывается один раз за игру. Доля побед — число итоговых побед, делённое на число участий. Одноимённые участники в разных списках учитываются отдельно.</p>
+      <p>Учитываются победы в завершённых играх выбранного режима за выбранный период. В турнире победу получает только чемпион. Переключатель «Скрыть победителей» оставляет в таблице участников без побед.</p>
     </details>
   </section>
 }

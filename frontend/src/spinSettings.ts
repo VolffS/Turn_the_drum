@@ -1,11 +1,7 @@
 import { useState } from 'react'
 import { storage } from './storage'
-const defaults = { random: false, fixed: '15', min: '10', max: '30', split: 0 }
-export type Settings = typeof defaults
-
-function validSeconds(value: string) {
-  return /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 120
-}
+import { saveGameSettings, useFilms } from './films'
+import { defaults, timingKeys, validOptions, validSeconds, type Overrides, type Settings, type Source } from './gameSettings'
 
 function validate(s: Settings) {
   const fields = s.random ? [s.min, s.max] : [s.fixed]
@@ -14,43 +10,67 @@ function validate(s: Settings) {
   return ''
 }
 
-let savedSettings = defaults
+let globalSettings = defaults
 let readError = ''
 
 export async function restoreSpinSettings() {
   try {
     const saved = await storage.getSettings('spin')
     if (saved === undefined) return
-    if (typeof saved.random !== 'boolean' || !Number.isInteger(saved.split) || saved.split < 0 || saved.split > 9 ||
-        ![saved.fixed, saved.min, saved.max].every(v => typeof v === 'string' && validSeconds(v)) ||
-        Number(saved.min) > Number(saved.max)) throw new Error()
-    savedSettings = saved
+    if (!validOptions(saved,true)) throw new Error()
+    globalSettings = {...defaults,...saved}
   } catch { readError = 'Не удалось прочитать настройки колеса. Сохранение отключено.' }
 }
 
-export function currentSpin() { return savedSettings }
-export async function applySpin(value: Settings) {
-  if (readError) throw new Error(readError)
-  await storage.saveSettings('spin', value)
-  savedSettings = value
+export function timing({random,fixed,min,max}:Settings) {
+  return {random,fixed,min,max}
 }
 
+export function currentGlobals() { return globalSettings }
+
 export function useSpinSettings() {
-  const [settings, setSettings] = useState(savedSettings)
-  const [warning, setWarning] = useState(readError)
-  function change(patch: Partial<Settings>) {
-    const next = { ...settings, ...patch }
+  const overrides = useFilms(s=>s.lists.find(list=>list.id === s.listId)?.gameSettings) ?? {}
+  const [current,setCurrent] = useState<Settings>(()=>({...globalSettings,...overrides}))
+  const [temporary,setTemporary] = useState<Settings>()
+  const settings = temporary ?? current
+  function resume(listId:string) {
+    const state = useFilms.getState()
+    if (listId !== state.listId) {
+      const source = state.lists.find(item=>item.id === listId)
+      setTemporary({...globalSettings,...source?.gameSettings})
+    }
+  }
+  function newGame(mode:Settings['mode']) {
+    setTemporary(undefined)
+    if (mode !== current.mode) change({mode},true)
+  }
+  const [warning,setWarning] = useState(readError)
+
+  function change(patch: Overrides, preparing = false) {
+    const next = {...(preparing ? current : settings),...patch}
+    const isTime = timingKeys.some(key=>patch[key] !== undefined)
     if (patch.random !== undefined && validate(settings)) {
-      if (settings.random) Object.assign(next, { min: defaults.min, max: defaults.max })
+      if (settings.random) Object.assign(next,{min:defaults.min,max:defaults.max})
       else next.fixed = defaults.fixed
     }
-    setSettings(next)
-    if (validate(next)) return
-    savedSettings = next
+    if (temporary && !preparing) {
+      setTemporary(next)
+      return
+    }
+    setCurrent(next)
+    // Invalid time input stays in the field and never leaks into another setting.
+    if (isTime && validate(next)) return
+    const key = isTime ? 'fixed' : Object.keys(patch)[0] as Source
+    const values = isTime ? timing(next) : patch
+    if (overrides[key] !== undefined) {
+      saveGameSettings({...overrides,...values})
+      return
+    }
+    globalSettings = {...globalSettings,...values}
     if (readError) return
-    void storage.saveSettings('spin', next)
-      .then(() => setWarning(''))
-      .catch(() => setWarning('Не удалось сохранить настройки колеса.'))
+    void storage.saveSettings('spin',globalSettings)
+      .then(()=>setWarning(''))
+      .catch(()=>setWarning('Не удалось сохранить настройки колеса.'))
   }
-  return { settings, change, error: validate(settings), warning }
+  return {settings,temporary:!!temporary,resume,newGame,preferredMode:current.mode,change,error:validate(settings),warning}
 }

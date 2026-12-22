@@ -47,6 +47,11 @@ function draw(canvas: HTMLCanvasElement, sectors: Sector[], settled: number, tic
     ctx.rotate(turn / 120)
   }
   ctx.restore()
+  drawFace(ctx,sectors,settled,size)
+}
+
+export function drawFace(ctx: CanvasRenderingContext2D, sectors: Sector[], settled: number, size: number,
+  outgoing?: Sector['film']['id'], fade = 0) {
   ctx.beginPath()
   ctx.arc(0,0,radius,0,turn)
   ctx.fillStyle = '#1c2230'
@@ -63,8 +68,10 @@ function draw(canvas: HTMLCanvasElement, sectors: Sector[], settled: number, tic
     ctx.arc(0,0,radius,start,end)
     ctx.closePath()
     ctx.fillStyle = film.color
+    ctx.globalAlpha = film.id === outgoing ? 1-fade : 1
     ctx.fill()
   }
+  ctx.globalAlpha = 1
   const shade = ctx.createRadialGradient(0,0,0,0,0,radius)
   shade.addColorStop(0,'#0003')
   shade.addColorStop(0.45,'#0000')
@@ -94,6 +101,7 @@ function draw(canvas: HTMLCanvasElement, sectors: Sector[], settled: number, tic
     if (compact && span * 235 < font * 1.35) continue
     const distance = compact ? 248 : 182
     ctx.save()
+    if (film.id === outgoing) ctx.globalAlpha = 1-fade
     ctx.translate(distance*Math.cos(angle), distance*Math.sin(angle))
     const rotation = wide ? angle + Math.PI/2 : angle
     ctx.rotate(rotation + (Math.cos(rotation + settled) < 0 ? Math.PI : 0))
@@ -113,6 +121,9 @@ export default function WheelCanvas({ sectors, canvasRef, settled, running }: {
 }) {
   const { ticks, chances } = useAppearance(state => state.theme)
   useLayoutEffect(() => {
+    if (!running && canvasRef.current) canvasRef.current.style.transform = 'rotate(' + settled + 'rad)'
+  }, [canvasRef, running, settled, sectors])
+  useLayoutEffect(() => {
     const canvas = canvasRef.current!
     const redraw = () => draw(canvas,sectors,settled,ticks)
     const observer = new ResizeObserver(redraw)
@@ -127,7 +138,7 @@ export default function WheelCanvas({ sectors, canvasRef, settled, running }: {
     }
   }, [sectors, canvasRef, settled, ticks])
 
-  return <canvas ref={canvasRef} style={{pointerEvents: running ? "none" : "auto"}} role="img" aria-label={'Колесо фильмов. Секторов: ' + sectors.length}
+  return <canvas ref={canvasRef} style={{pointerEvents: running ? "none" : "auto"}} role="img" aria-label={'Колесо выбора. Секторов: ' + sectors.length}
     onPointerMove={event => {
       const canvas = event.currentTarget
       const box = canvas.parentElement!.getBoundingClientRect()

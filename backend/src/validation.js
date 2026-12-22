@@ -66,6 +66,27 @@ export function media(group, value) {
   return []
 }
 
+function validateOptions(value, global = false) {
+  requireValid(value && typeof value === 'object' && !Array.isArray(value))
+  const {random,fixed,min,max,split,mode,automatic,pause} = value
+  if (global || [random,fixed,min,max].some(v=>v !== undefined)) {
+    requireValid(flag(random) && [fixed,min,max].every(n => typeof n === 'string' && /^\d+$/.test(n) && +n >= 1 && +n <= 120) && +min <= +max)
+  }
+  if (global || split !== undefined) requireValid(Number.isInteger(split) && split >= 0 && split <= 9)
+  if (mode !== undefined) requireValid(['normal','elimination','tournament'].includes(mode))
+  if (automatic !== undefined) requireValid(flag(automatic))
+  if (pause !== undefined) requireValid(Number.isInteger(pause) && pause >= 1 && pause <= 30)
+}
+
+function validateEffects(theme) {
+  const styles = ['', 'premiere','neon','confetti','minimal']
+  const {winEffect,eliminationEffect,effectLevel} = theme
+  // Older themes have no effect settings.
+  if ([winEffect,eliminationEffect,effectLevel].every(v=>v === undefined)) return
+  requireValid(styles.includes(winEffect) && (styles.includes(eliminationEffect) || eliminationEffect === 'neonClassic') &&
+    ['full','moderate','minimal','off'].includes(effectLevel))
+}
+
 export function validate(group, value) {
   requireValid(groups.includes(group) && value && typeof value === 'object' && !Array.isArray(value))
   if (group === 'presets') {
@@ -74,9 +95,11 @@ export function validate(group, value) {
     for (const item of value.items) {
       requireValid(item && text(item.name) && item.name.length <= 60 && !names.has(item.name))
       names.add(item.name)
-      validate('spin',item.spin)
+      if (item.spin !== undefined) validate('spin',item.spin) // Legacy presets
       validate('sound',item.sound)
       const t = item.theme
+      requireValid(t)
+      validateEffects(t)
       const ref = id => typeof id === 'string' && (id === '' || /^[a-f0-9]{16}-[0-9]+$/.test(id))
       requireValid(t && color(t.accent) && flag(t.chances) && flag(t.ticks) &&
         ['plain','stars','custom'].includes(t.background) && index(t.center,6) && t.center >= 0 &&
@@ -88,6 +111,8 @@ export function validate(group, value) {
     const { lists, schemaVersion, activeListId } = value
     requireValid(schemaVersion === 1 && Array.isArray(lists) && lists.some(list => list.id === activeListId) && unique(lists))
     for (const list of lists) {
+      if (list.gameSettings !== undefined) validateOptions(list.gameSettings)
+      requireValid(list.preset === undefined || (text(list.preset) && list.preset.length <= 60))
       requireValid(text(list.id) && text(list.name) && flag(list.weighted) && Number.isFinite(Date.parse(list.createdAt)) &&
         Number.isFinite(Date.parse(list.updatedAt)) && Array.isArray(list.films) && unique(list.films))
       for (const film of list.films) {
@@ -96,14 +121,14 @@ export function validate(group, value) {
       }
     }
   } else if (group === 'spin') {
-    const { random, fixed, min, max, split } = value
-    requireValid(flag(random) && [fixed,min,max].every(n => typeof n === 'string' && /^\d+$/.test(n) && +n >= 1 && +n <= 120) &&
-      +min <= +max && Number.isInteger(split) && split >= 0 && split <= 9)
+    validateOptions(value,true)
   } else if (group === 'sound') {
     requireValid(flag(value.muted) && ['volume','music','mechanics','victory'].every(key =>
       Number.isInteger(value[key]) && value[key] >= 0 && value[key] <= 100))
   } else if (group === 'appearance') {
     const { theme, backgrounds, centers } = value
+    requireValid(theme)
+    validateEffects(theme)
     requireValid([backgrounds,centers].every(list => Array.isArray(list) && unique(list)))
     requireValid(theme && color(theme.accent) && flag(theme.chances) && flag(theme.ticks) &&
       ['plain','stars','custom'].includes(theme.background) && index(theme.photo, backgrounds.length) &&

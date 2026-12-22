@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { useTrack, type Channel } from './audioLibrary'
+import { globalStyle } from './globalStyle'
 import { storage } from './storage'
 const defaults = { muted: false, volume: 65, music: 85, mechanics: 0, victory: 0 }
 export type Levels = typeof defaults
@@ -68,7 +69,7 @@ export function clickLeadMs() {
   return Math.min(150, 1000 * ((audio.baseLatency || 0) + (audio.outputLatency || 0)))
 }
 
-function levels() {
+export function levels() {
   const { muted, volume, mechanics, victory } = useSound.getState()
   const scale = muted ? 0 : volume / 10000
   player.volume = Math.min(1,scale * useSound.getState().music * fade)
@@ -101,11 +102,13 @@ export function enableAudio() {
 
 export function changeSound(patch: Partial<Levels>) {
   useSound.setState(patch)
-  if (readable) void storage.saveSettings('sound', useSound.getState())
+  const saving = readable && !globalStyle ? storage.saveSettings('sound', useSound.getState())
     .then(() => useSoundWarning.setState(''))
     .catch(() => useSoundWarning.setState('Громкость изменена только в этой вкладке.'))
+    : undefined
   if (patch.muted) levels()
   else enableAudio()
+  return saving
 }
 
 function attach(element: HTMLAudioElement, file?: File) {

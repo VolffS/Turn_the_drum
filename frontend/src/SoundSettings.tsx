@@ -1,4 +1,5 @@
 import { confirmRemoval } from './presets'
+import { WheelControlSwitch } from './WheelControls'
 import React, { useEffect, useRef } from 'react'
 import { Switch } from '@mantine/core'
 import { IconMusic, IconPlayerPlayFilled, IconPlayerStopFilled, IconTrash, IconUpload, IconChevronRight, IconCheck } from '@tabler/icons-react'
@@ -7,15 +8,15 @@ import { addTracks, selectTrack, removeTrack, useTrack, type Channel } from './a
 import { useAppearance } from './appearance'
 import s from './Appearance.module.css'
 
-const labels = {
+export const volumeLabels = {
   volume:'Общая громкость', music:'Музыка вращения',
   mechanics:'Щелчки секторов (бета)', victory:'Сигнал победы',
 }
 
-function Volume({ channel }: { channel: keyof typeof labels }) {
+export function Volume({ channel }: { channel: keyof typeof volumeLabels }) {
   const value = useSound(state => state[channel])
   return <div className={s.volume}>
-    <input type="range" min={0} max={100} aria-label={labels[channel]} id={'sound-'+channel} value={value}
+    <input type="range" min={0} max={100} aria-label={volumeLabels[channel]} aria-valuetext={value+'%'} id={'sound-'+channel} value={value}
       onChange={event => changeSound({[channel]:event.currentTarget.valueAsNumber})}/>
     <output htmlFor={'sound-'+channel}>{value}%</output>
   </div>
@@ -38,7 +39,7 @@ function Library({ channel }: { channel: Channel }) {
     if (!event.currentTarget.open && state.preview.startsWith(channel)) stopPreview()
   }}>
     <summary>
-      <span>{labels[channel]}<small title={name}>{name}</small></span>
+      <span>{volumeLabels[channel]}<small title={name}>{name}</small></span>
       <small>{files.length}</small>
       <IconChevronRight size={18} aria-hidden/>
     </summary>
@@ -98,7 +99,8 @@ export default function SoundSettings() {
         <Switch id="mute" color={accent} checked={muted}
           onChange={event => changeSound({muted:event.currentTarget.checked})}/>
       </div>
-      <div className={s.row}><label htmlFor="sound-volume">{labels.volume}</label><Volume channel="volume"/></div>
+      <WheelControlSwitch control="volume"/>
+      <div className={s.row}><label htmlFor="sound-volume">{volumeLabels.volume}</label><Volume channel="volume"/></div>
       <Library channel="music"/>
       <Library channel="mechanics"/>
       <Library channel="victory"/>

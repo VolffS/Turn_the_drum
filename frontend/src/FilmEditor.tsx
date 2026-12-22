@@ -10,14 +10,14 @@ export default function FilmEditor({ film, close }: { film: Film; close: () => v
   const [weight, setWeight] = useState(String(film.weight).replace('.', ','))
   const [color, setColor] = useState(film.color)
   const key = searchKey(title)
-  const titleError = !key ? 'Введите название фильма' :
-    films.some(f => f.id !== film.id && searchKey(f.title) === key) ? 'Этот фильм уже есть в списке' : ''
+  const titleError = !key ? 'Введите название' :
+    films.some(f => f.id !== film.id && searchKey(f.title) === key) ? 'Такая запись уже есть в списке' : ''
   const value = Number(weight.trim().replace(',', '.'))
   const validWeight = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i.test(weight.trim())
     && Number.isFinite(value) && value > 0
   const validColor = /^#[a-f0-9]{6}$/i.test(color)
 
-  return <Modal opened onClose={close} title="Редактировать фильм" centered
+  return <Modal opened onClose={close} title="Редактировать участника" centered
     closeButtonProps={{'aria-label':'Закрыть'}}>
     <form onSubmit={event => {
       event.preventDefault()
@@ -26,7 +26,7 @@ export default function FilmEditor({ film, close }: { film: Film; close: () => v
       close()
     }}>
       <Stack>
-        <TextInput label="Название фильма" data-autofocus value={title} aria-required="true"
+        <TextInput label="Название" data-autofocus value={title} aria-required="true"
           onChange={event => setTitle(event.target.value)} error={titleError || undefined}/>
         {chances && <TextInput label="Вес" inputMode="decimal" value={weight} aria-required="true"
           description={weighted ? 'Чем больше вес, тем выше шанс выбора.' :

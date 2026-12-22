@@ -1,9 +1,11 @@
 import { defineConfig } from 'vite'
+import { readFileSync } from 'node:fs'
 
 export default defineConfig(({ mode, command }) => {
   const full = command === 'serve' && mode === 'full'
   return {
     base: './',
+    build: { license: { fileName: 'THIRD-PARTY-NOTICES.md' } },
     server: {
       host: '127.0.0.1',
       fs: { allow: ['.', '../node_modules'] },
@@ -17,6 +19,12 @@ export default defineConfig(({ mode, command }) => {
       transformIndexHtml() {
         return [{ tag:'meta', attrs:{ name:'drum-api', content:'/api/capabilities' }, injectTo:'head' }]
       },
-    }] : [],
+    }] : [{
+      name: 'drum-license',
+      apply: 'build',
+      generateBundle() {
+        this.emitFile({ type:'asset', fileName:'LICENSE.txt', source:readFileSync(new URL('../LICENSE',import.meta.url)) })
+      },
+    }],
   }
 })

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { activatePreset } from './presets'
 import { newId } from './id'
 import { storage, MigrationError, type FilmList } from './storage'
 
@@ -52,7 +53,7 @@ export function distribution(films: Film[], weighted: boolean, elimination = fal
 
 type State = { films: Film[]; weighted: boolean }
 let active: FilmList | undefined
-export type ListAction = 'create' | 'copy' | 'rename' | 'delete' | 'select'
+export type ListAction = 'create' | 'copy' | 'rename' | 'delete' | 'select' | 'preset'
 export const undoMs = 8000
 let undoTimer: number | undefined
 
@@ -61,10 +62,13 @@ function dismiss() {
   useFilms.setState({ deleted:undefined })
 }
 
-async function loadCatalog() {
+async function loadCatalog(initial = false) {
   const list = await storage.getList()
   const lists = await storage.getLists()
   if (active?.id !== list.id) dismiss()
+  if (!initial && (active?.id !== list.id || active?.preset !== list.preset)) {
+    useFilms.setState({presetWarning:await activatePreset(list.preset)})
+  }
   active = list
   useFilms.setState({ lists, listId:list.id, films:list.films, weighted:list.weighted, warning:'' })
 }
@@ -77,11 +81,14 @@ export async function changeList(action: ListAction, value = '') {
     const now = new Date().toISOString()
     if (action === 'select') await storage.selectList(value)
     else if (action === 'delete') await storage.deleteList(current.id)
+    else if (action === 'preset') await storage.saveList({...current,preset:value || undefined,updatedAt:now},true)
     else if (action === 'rename') await storage.saveList({...current,name:clean(value),updatedAt:now},true)
     else {
       const copy = action === 'copy'
       await storage.saveList({
         id:newId(), name:clean(value), createdAt:now, updatedAt:now,
+        gameSettings:copy ? current.gameSettings : undefined,
+        preset:copy ? current.preset : undefined,
         weighted:copy && current.weighted,
         films:copy ? current.films.map(f => ({...f,id:newId()})) : [],
       },true)
@@ -94,9 +101,15 @@ export async function changeList(action: ListAction, value = '') {
   }
 }
 
+export async function unlinkPreset(name:string) {
+  if (!active || useFilms.getState().warning) throw new Error('Сначала перезагрузите списки.')
+  await storage.unlinkPreset(name)
+  await loadCatalog()
+}
+
 export async function restoreFilms() {
   try {
-    await loadCatalog()
+    await loadCatalog(true)
   } catch (error) {
     active = undefined
     const list = error instanceof MigrationError ? error.list : undefined
@@ -108,21 +121,39 @@ export async function restoreFilms() {
   }
 }
 
-function save(films: Film[], weighted: boolean) {
-  if (active) {
-    const list = { ...active, films, weighted, updatedAt:new Date().toISOString() }
-    active = list
-    useFilms.setState(s => ({ lists:s.lists.map(item => item.id === list.id ? list : item) }))
-    void storage.saveList(list).then(() => {
-      if (active === list) useFilms.setState({ warning:'' })
-    }).catch(() => {
-      if (active === list) useFilms.setState({ warning:'Список изменён только в этой вкладке.' })
-    })
+export function saveGameSettings(gameSettings:FilmList['gameSettings']) {
+  if (active) updateListSettings(active.id,{gameSettings})
+}
+
+export function updateListSettings(id:string, patch:Pick<FilmList,'gameSettings'|'preset'>) {
+  const list = useFilms.getState().lists.find(item=>item.id === id)
+  if (!list || !active) return
+  if (id === active.id && 'preset' in patch) {
+    void changeList('preset',patch.preset)
+    return
   }
+  persistList({...list,...patch})
+}
+
+function persistList(value:FilmList) {
+  const list = {...value,updatedAt:new Date().toISOString()}
+  if (active?.id === list.id) active = list
+  useFilms.setState(s => ({ lists:s.lists.map(item => item.id === list.id ? list : item) }))
+  void storage.saveList(list).then(() => {
+    if (active === list) useFilms.setState({ warning:'' })
+  }).catch(() => {
+    if (useFilms.getState().lists.includes(list))
+      useFilms.setState({ warning:'Изменения списка «'+list.name+'» остались только в этой вкладке.' })
+  })
+}
+
+function save(films: Film[], weighted: boolean) {
+  if (active) persistList({...active,films,weighted})
   return { films, weighted }
 }
 
 export const useFilms = create<State & {
+  presetWarning?: string
   lists: FilmList[]
   listId: string
   busy: boolean

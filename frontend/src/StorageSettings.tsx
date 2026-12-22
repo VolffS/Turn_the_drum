@@ -4,6 +4,7 @@ import { useQuota, formatMB } from './storage/quota'
 import { IconDatabase } from '@tabler/icons-react'
 import { flushAppearance } from './appearance'
 import { useTrack } from './audioLibrary'
+import { flushPresets } from './presets'
 import { storage, switchMode } from './storage'
 import { getServerCapabilities, type ServerCapabilities } from './storage/capabilities'
 import { useConnection } from './storage/server'
@@ -27,7 +28,7 @@ export function StorageSettings() {
   async function change(mode:'server'|'browser') {
     setChanging(true)
     try {
-      await flushAppearance()
+      await Promise.all([flushAppearance(),flushPresets()])
       if (useConnection.getState().pending || useConnection.getState().error) return
       switchMode(mode)
     } catch { setError('Браузер не смог запомнить выбор. Разрешите сохранение данных сайта.') }

@@ -5,6 +5,7 @@ import { newId } from './id'
 import { choose, destination, layout, randomInteger, travel, underPointer, type Sector } from './spin'
 import { drawBracket, nextMatch, recordWin, type Bracket } from './tournament'
 import { useSpinSettings } from './spinSettings'
+import { sectorTransition } from './sectorTransition'
 import { clickLeadMs, enableAudio, fadeMusic, playMusic, stopMusic, tickSound, winSound } from './wheelAudio'
 
 export function useSpin() {
@@ -15,14 +16,22 @@ export function useSpin() {
   // Отмена удаления не меняет секторы уже начатой игры.
   const [roster,setRoster] = useState<Film[]>()
   const source = roster ?? catalogFilms
-  const [mode,setMode] = useState<Mode>('normal')
+  const options = useSpinSettings()
+  const { settings } = options
+  const mode = game?.mode ?? settings.mode
   const elimination = mode === 'elimination'
-  const [draw,setDraw] = useState<Bracket>()
+  const [draw,setDraw] = useState<Bracket | undefined>(()=>mode === 'tournament' ? drawBracket(catalogFilms) : undefined)
   const final = draw && draw.stage === draw.rounds.length-1
   const pair = draw?.rounds[draw.stage][draw.index].pair
-  const [automatic,setAutomatic] = useState(false)
-  const [pause,setPause] = useState(3)
-  const [remaining,setRemaining] = useState(3)
+  const [manualResume,setManualResume] = useState(false)
+  const automatic = !manualResume && settings.automatic
+  const pause = settings.pause
+  const [remaining,setRemaining] = useState(pause)
+  function setAutomatic(value:boolean) {
+    setManualResume(false)
+    options.change({automatic:value})
+  }
+  function setPause(value:number) { options.change({pause:value}) }
   const [removed,setRemoved] = useState<Film[]>([])
   const films = useMemo(()=>{
     if (pair) return pair
@@ -30,8 +39,6 @@ export function useSpin() {
     const out = new Set(removed.map(f=>f.id))
     return source.filter(f=>f.enabled && !out.has(f.id))
   },[source,removed,elimination,pair])
-  const options = useSpinSettings()
-  const { settings } = options
   const [duration, setDuration] = useState(0)
   const sectors = useMemo(() => layout(films, weighted, settings.split, elimination), [films, weighted, settings.split, elimination])
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -50,6 +57,11 @@ export function useSpin() {
   }, [])
 
   const pending = !!winner && (draw ? !final : elimination && films.length > 1)
+  const preview = useMemo(() => {
+    if (!pending || !elimination || !winner) return
+    const next = layout(films.filter(f => f.id !== winner.film.id), weighted, settings.split, true)
+    return { sectors:next, transition:sectorTransition(sectors,next,settled) }
+  }, [pending,elimination,winner,films,weighted,settings.split,sectors,settled])
   const finished = !!winner && (draw ? !!final : elimination && films.length === 1)
   const progress = draw?.played ?? removed.length
   const inSession = mode !== 'normal' && (!!game || running || progress > 0 || !!winner)
@@ -60,13 +72,13 @@ export function useSpin() {
     previousFilms.current = catalogFilms
   },[catalogFilms,mode,inSession])
 
-  function clearResult() {
+  function clearResult(angle = 0) {
     setCurrent(undefined)
     setWinner(undefined)
     setConfirmed(false)
-    setSettled(0)
+    setSettled(angle)
     if (canvasRef.current) {
-      canvasRef.current.style.transform = 'rotate(0rad)'
+      canvasRef.current.style.transform = 'rotate(' + angle + 'rad)'
       canvasRef.current.title = ''
     }
   }
@@ -75,27 +87,31 @@ export function useSpin() {
     if (running || inSession || saving) return
     const restored = replay(draft)
     clearResult()
+    options.resume(draft.listId)
     setGame(draft)
-    setMode(draft.mode)
-    setAutomatic(false)
+    setManualResume(true)
     setRoster(draft.films)
     setDraw(restored.draw)
     setRemoved(restored.removed)
   }
 
-  async function reset(nextMode = mode) {
+  async function reset(nextMode = options.preferredMode) {
     if (running || saving) return
     if (inSession && !finished && game) {
       if (!window.confirm('Удалить незавершённую игру и все её раунды? Продолжить её будет нельзя.')) return
       if (!await saveGame({game,expected:game.rounds.length,discard:true})) return
     }
+    options.newGame(nextMode)
+    prepareGame(nextMode)
+  }
+
+  function prepareGame(nextMode:Mode) {
     clearResult()
     setGame(undefined)
     setRemoved([])
-    setMode(nextMode)
+    setManualResume(false)
     setRoster(undefined)
     setDraw(nextMode === 'tournament' ? drawBracket(catalogFilms) : undefined)
-    if (nextMode !== mode) setAutomatic(false)
   }
 
   function advance() {
@@ -106,7 +122,7 @@ export function useSpin() {
       return
     }
     setRemoved([...removed,winner.film])
-    clearResult()
+    clearResult(preview?.transition.angle)
   }
 
   async function start(exclude = false) {
@@ -192,7 +208,7 @@ export function useSpin() {
       const angle = settled + distance * travel(t)
       rotate(angle)
       const sector = underPointer(snapshot, angle)
-      // Учитываем задержку вывода звука отдельно от отрисовки и выбора фильма.
+      // Учитываем задержку вывода звука отдельно от отрисовки и выбора участника.
       soundTime = Math.max(soundTime, Math.min(1, t + clickLeadMs() / (seconds * 1000)))
       const audible = underPointer(snapshot, settled + distance * travel(soundTime))
       if (audible !== soundSector) {
@@ -257,7 +273,7 @@ export function useSpin() {
 
   return { films, weighted, mode, draw, elimination, removed, pending, finished, inSession, advance, reset, restore, game, saving,
     automatic, setAutomatic, pause, setPause, countdown: waiting ? remaining : undefined,
-    canvasRef, sectors, running, settled, start, winner, options, duration, split,
+    canvasRef, sectors, preview, running, settled, start, winner, options, duration, split,
     confirmed, confirm: () => setConfirmed(true),
     pointed: current ?? winner ?? underPointer(sectors, settled) }
 }

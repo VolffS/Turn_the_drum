@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { newId } from '../id'
 import { parseAppearance, type Appearance } from '../appearanceFormat'
 import { emptyAudio, type AudioLibrary } from '../audioFiles'
-import { checkCatalog, type Catalog } from './lists'
+import { withoutPreset, checkCatalog, type Catalog } from './lists'
 import type { Preferences, StorageAdapter } from './types'
 import { getServerCapabilities } from './capabilities'
 import { useQuota, browserLimit } from './quota'
@@ -154,6 +154,7 @@ export const server: StorageAdapter = {
     return saveCatalog({...data,lists,activeListId:select ? list.id : data.activeListId})
   },
   async selectList(id) { return saveCatalog({...await getCatalog(),activeListId:id}) },
+  async unlinkPreset(name) { return saveCatalog(withoutPreset(await getCatalog(),name)) },
   async deleteList(id) {
     const data = await getCatalog()
     const lists = data.lists.filter(item => item.id !== id)

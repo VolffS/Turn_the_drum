@@ -1,5 +1,6 @@
 {
   "name": "turn-the-drum",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "dev": "pnpm --dir frontend run dev",

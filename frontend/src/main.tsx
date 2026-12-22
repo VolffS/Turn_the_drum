@@ -5,7 +5,8 @@ import '@mantine/core/styles.css'
 import '@fontsource-variable/manrope/index.css'
 import App from './App'
 import { restoreAppearance, useAppearance } from './appearance'
-import { restoreFilms } from './films'
+import { activatePreset, usePresets, watchPresetChanges } from './presets'
+import { restoreFilms, useFilms } from './films'
 import { loadDrafts, useHistoryStatus } from './history'
 import { restoreSpinSettings } from './spinSettings'
 import { restoreSound } from './wheelAudio'
@@ -31,7 +32,7 @@ async function start() {
     }, 15000)
   }
   window.addEventListener('beforeunload',event => {
-    if (useConnection.getState().pending || useHistoryStatus.getState().pending) {
+    if (usePresets.getState().saving || useConnection.getState().pending || useHistoryStatus.getState().pending) {
       event.preventDefault()
       event.returnValue = true
     }
@@ -44,8 +45,15 @@ async function start() {
     if (value.files !== previous.files)
       useQuota.setState({audio:audioBytes(value)})
   })
-  void restoreTracks().then(() => useQuota.setState({ready:true}))
+  watchPresetChanges()
+  const tracks = restoreTracks().then(() => useQuota.setState({ready:true}))
   await Promise.all([restoreAppearance(), restoreFilms(), restoreSpinSettings(), restoreSound(), loadDrafts()])
+  const {lists,listId} = useFilms.getState()
+  const preset = lists.find(item => item.id === listId)?.preset
+  if (preset) {
+    await tracks
+    useFilms.setState({presetWarning:await activatePreset(preset)})
+  }
 }
 
 void start().finally(() => root.render(

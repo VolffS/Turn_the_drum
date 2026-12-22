@@ -200,11 +200,11 @@ export default function HistoryPage() {
         <button aria-pressed={!stats} onClick={()=>setStats(false)}><IconHistory size={18} aria-hidden/>История</button>
       </div>
       <div className={s.filters} onChange={()=>setLimit(40)}>
-        <TextInput value={query} aria-label={stats ? 'Поиск в таблице фильмов' : 'Поиск по названию фильма'}
-          placeholder={stats ? 'Поиск в таблице фильмов' : 'Поиск по всем участникам игры'}
+        <TextInput value={query} aria-label={stats ? 'Поиск по участникам' : 'Поиск по названию'}
+          placeholder={stats ? 'Поиск по участникам' : 'Поиск по всем участникам игры'}
           onChange={e=>setQuery(e.currentTarget.value)} leftSection={<IconSearch size={17}/>}
           rightSection={query && <button aria-label="Очистить поиск" onClick={()=>setQuery('')}><IconX size={16}/></button>}/>
-        <NativeSelect aria-label="Список фильмов" value={list} onChange={e=>setList(e.currentTarget.value)}
+        <NativeSelect aria-label="Список участников" value={list} onChange={e=>setList(e.currentTarget.value)}
           data={[{value:'',label:'Все списки'},...lists]}/>
         <NativeSelect aria-label="Игровой режим" value={mode} onChange={e=>setMode(e.currentTarget.value)}
           data={[{value:'',label:'Все режимы'},...Object.entries(modes).map(([value,label])=>({value,label}))]}/>
@@ -237,9 +237,9 @@ export default function HistoryPage() {
       </>}
     </div>
     {(film || selected) && <Modal opened centered size={selected ? 'min(1080px, 96vw)' : 'min(640px, 96vw)'}
-      title={selected ? 'Подробности игры' : 'Статистика фильма'}
+      title={selected ? 'Подробности игры' : 'Статистика участника'}
       onClose={()=>{if (film && selected) backToFilm(); else {select(undefined);setFilm(undefined)}}}
-      closeButtonProps={{'aria-label':film && selected ? 'Вернуться к статистике фильма' : 'Закрыть'}}
+      closeButtonProps={{'aria-label':film && selected ? 'Вернуться к статистике участника' : 'Закрыть'}}
       classNames={{content:s.surface,header:s.header}}>
       <div className={s.body} style={style}>
         {film && <div hidden={!!selected}>
@@ -249,7 +249,7 @@ export default function HistoryPage() {
           }}/>
         </div>}
         {selected && <>
-          {film && <Button variant="subtle" mb="sm" ref={backButton} onClick={backToFilm}>← К статистике фильма</Button>}
+          {film && <Button variant="subtle" mb="sm" ref={backButton} onClick={backToFilm}>← К статистике участника</Button>}
           <Details game={selected} remove={()=>setRemoving([selected])}/>
         </>}
       </div>

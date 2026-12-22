@@ -6,9 +6,9 @@
   margin:30px auto;
   font-size:14px;
 }
-.page h2,.row,.aside a,.presets>div,.icons,.swatches,.tiles,.center {display:flex;align-items:center;gap:10px}
+.page h2,.row,.presets>div,.icons,.swatches,.tiles,.center {display:flex;align-items:center;gap:10px}
 .page h2 {margin:0 0 16px;font-size:19px;scroll-margin-top:16px}
-.page h2 svg,.aside a:hover {color:var(--blue)}
+.page h2 svg {color:var(--blue)}
 .page h3 {margin:0 0 14px;font-size:15px}
 .music summary,.audioLevel,.audioFile,.volume {display:flex;align-items:center;gap:10px}
 .music summary {cursor:pointer;padding:12px 18px;list-style:none}
@@ -83,15 +83,36 @@
 .picker .clear,.page .clear {font-size:13px;padding:6px}
 .center small,.presets small {display:block;margin-top:10px}
 .aside {display:flex;flex-direction:column;gap:16px}
-.aside nav {display:grid;gap:6px}
-.aside a {text-decoration:none;color:inherit;padding:8px}
-.aside nav small {font-weight:800;letter-spacing:1px}
+.content {min-width:0}
+.aside nav {display:grid;gap:14px}
+.navGroup strong {display:block;margin:0 0 4px 12px;color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.navGroup a {display:flex;align-items:center;gap:9px;padding:8px 10px;border-left:3px solid transparent;text-decoration:none;color:inherit;font-weight:650}
+.navGroup a:hover {background:#272e3d}
+.navGroup a[aria-current] {color:var(--blue);border-left-color:currentColor}
+.navGroup a:focus-visible {outline:2px solid var(--blue);outline-offset:-2px}
+.overview {overflow-wrap:anywhere}
+.listTitle {display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:14px 18px}
+.listTitle>div {flex:1;min-width:0}
+.overview select,.duration input {background:#262a34;border-color:#393f4e;color:inherit;font-weight:600;text-overflow:ellipsis}
+.listTitle>span {color:var(--blue);font-size:12px;font-weight:700}
+.gameOption {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:14px;align-items:center;padding:14px 18px}
+.gameOption>span {color:var(--muted);text-align:right}
+.gameOption :global(.mantine-Switch-description) {color:var(--muted)}
+.gameOption label {cursor:pointer}
+.gameHint {padding:16px 18px}
+.gameHint h3 {margin-bottom:5px}
+.duration {display:grid;gap:8px;min-width:0}
+.duration>div:nth-child(2),.duration label {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.duration label {cursor:default;font-size:13px}
+.duration input {width:72px;padding:6px;border:1px solid #393f4e;border-radius:6px;font:inherit}
+.overview select {text-overflow:ellipsis}
 @media (width > 1050px) {
   .aside {
     position:sticky;
-    top:24px;
+    --edge:24px;
+    top:var(--edge);
     align-self:start;
-    height:calc(100dvh - 48px);
+    height:calc(100dvh - max(var(--edge), var(--settings-top, 114px)) - var(--edge));
     overflow-y:auto;
     scrollbar-width:thin;
     scrollbar-color:#454d61 transparent;
@@ -102,10 +123,8 @@
     border:1px solid #343943;
     border-radius:12px;
   }
-  .aside nav small {padding:2px 8px}
-  .aside a {border-radius:8px}
-  .aside a:hover,.aside a:focus-visible {background:#272e3d}
   .aside .presets {flex:none;margin-top:auto}
+  .aside .clear {flex:none}
 }
 .presets form {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:12px 0;padding:12px 0;border-top:1px solid #343943}
 .page .clear:disabled,.presets button:disabled {opacity:.5;cursor:default}
@@ -118,10 +137,15 @@
 .page [role=alert],.picker [role=alert] {color:#ffaaaa}
 @media(max-width:1050px){
   .page {grid-template-columns:minmax(0,1fr);gap:0}
-  .aside nav {display:none}
-  .aside {max-width:420px}
+  .aside {display:contents}
+  .aside nav {grid-row:1;display:flex;flex-wrap:wrap;margin-bottom:20px;gap:14px 24px}
+  .navGroup {flex:1 1 190px}
+  .content h2 {scroll-margin-top:84px}
+  .aside .presets,.aside .clear {width:min(420px,100%);margin-bottom:12px}
 }
 @media(max-width:640px){
+  .gameOption {grid-template-columns:minmax(0,1fr);gap:8px}
+  .gameOption>span {text-align:left;padding-left:46px}
   .page .tiles {grid-template-columns:1fr 1fr}
   .tiles .upload {grid-column:1/-1}
   .center {flex-direction:column}
@@ -134,3 +158,27 @@
 .presets .transfer {margin-top:12px;padding-top:12px;border-top:1px solid #343943}
 .presets .notice {padding:10px 12px;border-radius:6px;line-height:1.45;background:#252d39;color:#e5edfc}
 .presets .notice[role=alert] {background:#392229;color:#ffb9bd;border-left:3px solid #fa777f}
+
+.effectLevel {padding:16px 18px}
+.effectLevel>div {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:#10141d;padding:4px;border-radius:10px}
+.effectLevel label {position:relative;display:grid;place-items:center;min-height:38px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:650;color:var(--muted)}
+.effectLevel input {position:absolute;opacity:0;width:1px;height:1px}
+.effectLevel label:hover {background:#282f40}
+.effectLevel label:has(:checked) {background:color-mix(in srgb,var(--accent) 23%,#161b25);color:var(--blue)}
+.effectLevel label:focus-within {outline:2px solid var(--blue);outline-offset:1px}
+.effectStyle {display:grid;grid-template-columns:1fr minmax(180px,40%);gap:14px;align-items:center;padding:16px 18px}
+.effectStyle label {font-weight:650}
+.effectStyle small {display:block;margin-top:4px}
+.effectStyle select {background:#262a34;color:inherit;border-color:#393f4e}
+.effectControls {display:grid;grid-template-columns:minmax(0,1fr) 42px;gap:8px;align-items:stretch}
+.page .effectControls button {min-height:40px;color:var(--blue);background:#262a34;border:1px solid #414a59}
+.page .effectControls button:enabled:hover {border-color:var(--accent)}
+.page .effectControls button:focus-visible {outline:2px solid var(--blue);outline-offset:2px}
+.page .effectControls button:disabled {opacity:.45}
+.demo {width:min(82%,max(180px,55dvh));margin:0 auto;padding:10% 0}
+.demo>div {width:100%;margin:auto}
+.effectNote {padding:14px 18px;line-height:1.55;color:var(--muted);font-size:13px}
+@media(max-width:640px){
+  .effectLevel>div {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .effectStyle {grid-template-columns:minmax(0,1fr);gap:9px}
+}

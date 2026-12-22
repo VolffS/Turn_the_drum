@@ -1,12 +1,16 @@
+import { useFilms } from './films'
+import ListSettings from './ListSettings'
+import { WheelControlSwitch } from './WheelControls'
 import { confirmRemoval } from './presets'
 import React, { useRef, useState } from 'react'
 import { StorageSettings } from './StorageSettings'
 import { checkAddition, imageBytes } from './storage/quota'
 import Presets from './PresetPanel'
+import EffectSettings from './EffectSettings'
 import SoundSettings from './SoundSettings'
 import { ColorInput, Switch } from '@mantine/core'
 import { IconPalette, IconPlus, IconCheck, IconWheel, IconMovie, IconSparkles,
-  IconDice5, IconPhoto, IconBan, IconX, IconMusic, IconDatabase } from '@tabler/icons-react'
+  IconDice5, IconPhoto, IconBan, IconX, IconMusic, IconList, IconDatabase } from '@tabler/icons-react'
 import { prepareImage, useAppearance } from './appearance'
 import s from './Appearance.module.css'
 
@@ -27,6 +31,7 @@ function Upload({ center = false }: { center?: boolean }) {
       const files = Array.from(event.target.files ?? [])
       event.target.value = ''
       if (!files.length) return
+      useAppearance.setState(state=>({pendingUploads:state.pendingUploads+1}))
       setBusy(true)
       setError('')
       try {
@@ -45,7 +50,10 @@ function Upload({ center = false }: { center?: boolean }) {
         change(center ? { image:data, center:5 } : { photo:data, background:'custom' },additions)
       } catch (e) {
         setError(e instanceof Error && !(e instanceof DOMException) ? e.message : 'Не удалось прочитать изображение.')
-      } finally { setBusy(false) }
+      } finally {
+        useAppearance.setState(state=>({pendingUploads:state.pendingUploads-1}))
+        setBusy(false)
+      }
     }}/>
     {error && <small role="alert">{error} <button onClick={() => setError('')}>Закрыть</button></small>}
   </>
@@ -91,11 +99,52 @@ export function CenterPicker() {
   </div>
 }
 
+const groups = [
+  {title:'Пресеты', links:[
+    {id:'appearance',label:'Внешний вид',Icon:IconPalette},
+    {id:'wheel-style',label:'Колесо',Icon:IconWheel},
+    {id:'sound',label:'Звук',Icon:IconMusic},
+    {id:'effects',label:'Эффекты',Icon:IconSparkles},
+  ]},
+  {title:'Списки', links:[{id:'lists',label:'Настройки списков',Icon:IconList}]},
+  {title:'Хранилище', links:[{id:'storage',label:'Данные и медиатека',Icon:IconDatabase}]},
+]
+const links = groups.flatMap(group=>group.links)
+
 export default function SettingsPage() {
+  const linked = useFilms(state=>state.lists.find(item=>item.id === state.listId)?.preset)
+  const [section,setSection] = useState('appearance')
   const { theme, change } = useAppearance()
   const [draft,setDraft] = useState<string>()
-  return <div className={s.page}>
-    <div>
+  const page = useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    const root = page.current!
+    const headings = links.map(link=>document.getElementById(link.id)!)
+    // The header scrolls away before the sidebar reaches its sticky position.
+    function updateTop() {
+      const top = Math.max(0, root.getBoundingClientRect().top)
+      root.style.setProperty('--settings-top', top + 'px')
+      const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
+      const threshold = Math.max(100,window.innerHeight * 0.18)
+      let current = headings[0]
+      for (const heading of headings) {
+        if (atEnd || heading.getBoundingClientRect().top <= threshold) current = heading
+      }
+      setSection(current.id)
+    }
+    const observer = new ResizeObserver(updateTop)
+    observer.observe(root.firstElementChild!)
+    updateTop()
+    window.addEventListener('scroll', updateTop, {passive:true})
+    window.addEventListener('resize', updateTop)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('scroll', updateTop)
+      window.removeEventListener('resize', updateTop)
+    }
+  }, [])
+  return <div className={s.page} ref={page}>
+    <div className={s.content}>
       <h2 id="appearance"><IconPalette/>Внешний вид</h2>
       <section className={s.panel}>
         <div className={s.background}>
@@ -138,24 +187,29 @@ export default function SettingsPage() {
           <Switch id="ticks" color={theme.accent} checked={theme.ticks}
             onChange={e => change({ticks:e.currentTarget.checked})}/>
         </div>
+        <WheelControlSwitch control="center"/>
         <div className={s.center}>
           <div className={s.sample}><CenterPreview/></div>
           <div><h3>Центр колеса</h3><CenterPicker/><small>PNG, JPEG, WebP или GIF до 10 МБ на файл</small></div>
         </div>
       </section>
       <SoundSettings/>
+      <EffectSettings/>
+      <ListSettings/>
       <StorageSettings/>
     </div>
     <aside className={s.aside}>
       <nav aria-label="Разделы настроек">
-        <small>НАСТРОЙКИ</small>
-        <a href="#appearance"><IconPalette size={18}/>Внешний вид</a>
-        <a href="#wheel-style"><IconWheel size={18}/>Колесо</a>
-        <a href="#sound"><IconMusic size={18}/>Звук</a>
-        <a href="#storage"><IconDatabase size={18}/>Хранилище</a>
+        {groups.map(group=><div key={group.title} className={s.navGroup}>
+          <strong>{group.title}</strong>
+          {group.links.map(({id,label,Icon})=><a key={id} href={'#'+id}
+            aria-current={section === id ? 'location' : undefined}>
+            <Icon size={17} aria-hidden/>{label}
+          </a>)}
+        </div>)}
       </nav>
 
-      <Presets clearDraft={()=>setDraft(undefined)}/>
+      <Presets key={linked ?? ''} clearDraft={()=>setDraft(undefined)}/>
     </aside>
   </div>
 }

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { globalStyle } from './globalStyle'
 import { storage } from './storage'
 import { checkAddition, galleryBytes, MediaLimitError } from './storage/quota'
 import { defaults, validImage, type Appearance, type Saved } from './appearanceFormat'
@@ -7,6 +8,18 @@ export { defaults, parseAppearance, type Appearance } from './appearanceFormat'
 let pending = Promise.resolve()
 export function flushAppearance() { return pending }
 function save({ theme, backgrounds, centers }: Saved) {
+  if (globalStyle) {
+    const saved = {...globalStyle.theme}
+    if (saved.photo && !backgrounds.includes(saved.photo)) {
+      saved.photo = ''
+      if (saved.background === 'custom') saved.background = 'plain'
+    }
+    if (saved.image && !centers.includes(saved.image)) {
+      saved.image = ''
+      if (saved.center === 5) saved.center = 0
+    }
+    globalStyle.theme = theme = saved
+  }
   pending = pending.then(() => storage.saveAppearance({ theme, backgrounds, centers }))
     .catch(error => { useAppearance.setState({ warning:error instanceof MediaLimitError ?
       error.message : 'Оформление изменено только в этой вкладке.' }) })
@@ -22,11 +35,12 @@ export async function restoreAppearance() {
 }
 
 export const useAppearance = create<Saved & {
+  pendingUploads: number
   warning: string
   change: (patch: Partial<Appearance>, additions?: string[]) => void
   remove: (center: boolean, src: string) => void
 }>((set, get) => ({
-  theme: defaults, backgrounds:[], centers:[], warning: '',
+  pendingUploads:0, theme: defaults, backgrounds:[], centers:[], warning: '',
   change(patch, additions = []) {
     const prev = get()
     const theme = { ...prev.theme, ...patch }
@@ -39,7 +53,7 @@ export const useAppearance = create<Saved & {
     if (backgrounds !== prev.backgrounds || centers !== prev.centers)
       checkAddition(galleryBytes({backgrounds,centers}) - galleryBytes(prev))
     set({ theme, backgrounds, centers, warning:'' })
-    save(get())
+    if (!globalStyle || backgrounds !== prev.backgrounds || centers !== prev.centers) save(get())
   },
   remove(center,src) {
     const prev = get()
