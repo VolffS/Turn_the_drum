@@ -176,7 +176,11 @@ html[data-high-contrast] .app :is(.participantRows,.rows,.controls,.bracket) {
   .workspace .list :is(.edit,.toggleList) {flex-shrink:0}
   .workspace .list :is(.participantRows,.bracket) {min-height:0;max-height:none}
 }
-.rotor {overflow:clip;border-radius:50%;isolation:isolate}
+.rotor {position:relative;overflow:clip;border-radius:50%;isolation:isolate}
+.wheelRim {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.wheelRim>svg {display:block;width:100%;height:100%}
+.face,.rimSpin {transform-origin:50% 50%;transform:rotate(var(--wheel-angle,0rad))}
+.disc :is(.face,.departure,.winningSector) {scale:var(--face-scale,1)}
 .disc canvas {display:block;width:100%;height:auto;aspect-ratio:1}
 .winningSector {position:absolute;inset:0;pointer-events:none}
 .victory {position:absolute;inset:0;pointer-events:none;opacity:var(--strength,1);mask-image:radial-gradient(closest-side,black 96%,transparent)}
@@ -453,7 +457,33 @@ html[data-high-contrast] .app :is(.participantRows,.rows,.controls,.bracket) {
 .listBar select,.quickList select {background:#1b1e26;border-color:#373e4c;color:inherit;font-weight:600;text-overflow:ellipsis}
 .listBar select {height:42px;font-size:1rem}
 .listBar>button {height:42px;min-width:42px}
-.listBar>button:last-of-type {border-color:#38485d}
+.listBar>button:last-of-type,.listBar .transfer {border-color:#38485d}
+.listBar .transfer:enabled {color:var(--blue)}
+@media (max-width:480px) {
+  .listBar {flex-wrap:wrap}
+  .listBar>div:first-child {flex-basis:100%}
+  .listBar .batch {flex:1}
+}
+.dropZone {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  padding:32px 16px;
+  background:#141c29;
+  border:2px dashed var(--contrast-line,#52698b);
+  border-radius:12px;
+  color:#fff;
+  font:inherit;
+  cursor:pointer;
+}
+.dropZone>* {pointer-events:none}
+.dropZone svg {color:#97caff;margin-bottom:6px}
+.dropZone span {color:var(--contrast-muted,#bccce0);font-size:.875rem}
+.dropZone b {margin-top:12px;padding:9px 18px;border-radius:8px;background:#a4d5ff;color:#081526}
+.dropZone:is(:hover,:focus-visible,[data-dragging=true]) {border-color:#a4d5ff;background:#1a304a}
+.dropZone[data-dragging=true] {border-style:solid}
 .listActions {justify-content:flex-end;margin-top:22px}
 .quickList {width:clamp(200px,32vw,360px);min-width:0;margin-left:auto}
 .presetName {display:block;max-width:210px;overflow-wrap:anywhere;color:#aab5c7}
@@ -478,5 +508,8 @@ html[data-high-contrast] .app :is(.participantRows,.rows,.controls,.bracket) {
   .listBar button span {display:none}
   .undo {gap:4px;padding-left:10px}
   .undo span {white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+}
+@media (min-width:381px) and (max-width:480px) {
+  .listBar button span {display:inline}
 }
 @media (min-width:901px) {.library .rows {max-height:max(230px,calc(100dvh - 320px))}}

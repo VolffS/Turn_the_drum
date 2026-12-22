@@ -1,6 +1,8 @@
 import React, { useLayoutEffect } from 'react'
 import { turn, type Sector } from './spin'
 import { useAppearance } from './appearance'
+import { faceScale } from './WheelRim'
+import s from './App.module.css'
 
 const radius = 294
 
@@ -24,7 +26,7 @@ function fit(ctx: CanvasRenderingContext2D, text: string, width: number) {
   return chars.slice(0,low).join('') + '…'
 }
 
-function draw(canvas: HTMLCanvasElement, sectors: Sector[], settled: number, ticks: boolean) {
+function draw(canvas: HTMLCanvasElement, sectors: Sector[], settled: number) {
   const size = canvas.clientWidth
   if (!size) return
   const pixels = Math.round(size * window.devicePixelRatio)
@@ -33,20 +35,6 @@ function draw(canvas: HTMLCanvasElement, sectors: Sector[], settled: number, tic
   if (!ctx) return
   ctx.translate(pixels/2, pixels/2)
   ctx.scale(pixels/640, pixels/640)
-  // Обод и шкала вращаются вместе с секторами под неподвижной стрелкой.
-  ctx.save()
-  ctx.beginPath()
-  ctx.arc(0,0,309,0,turn)
-  ctx.strokeStyle = '#424959'
-  ctx.lineWidth = 2
-  ctx.stroke()
-  for (let i = 0; ticks && i < 120; i++) {
-    const major = i % 10 === 0
-    ctx.fillStyle = major ? '#edf3ff' : '#aab4ca'
-    ctx.fillRect(major ? -1.5 : -1, major ? -306 : -304, major ? 3 : 2, major ? 8 : 4)
-    ctx.rotate(turn / 120)
-  }
-  ctx.restore()
   drawFace(ctx,sectors,settled,size)
 }
 
@@ -119,13 +107,13 @@ export default function WheelCanvas({ sectors, canvasRef, settled, running }: {
   settled: number
   running: boolean
 }) {
-  const { ticks, chances } = useAppearance(state => state.theme)
+  const { rim, chances } = useAppearance(state => state.theme)
   useLayoutEffect(() => {
-    if (!running && canvasRef.current) canvasRef.current.style.transform = 'rotate(' + settled + 'rad)'
+    if (!running) canvasRef.current?.parentElement?.style.setProperty('--wheel-angle',settled+'rad')
   }, [canvasRef, running, settled, sectors])
   useLayoutEffect(() => {
     const canvas = canvasRef.current!
-    const redraw = () => draw(canvas,sectors,settled,ticks)
+    const redraw = () => draw(canvas,sectors,settled)
     const observer = new ResizeObserver(redraw)
     observer.observe(canvas)
     window.addEventListener('resize',redraw)
@@ -136,9 +124,9 @@ export default function WheelCanvas({ sectors, canvasRef, settled, running }: {
       window.removeEventListener('resize',redraw)
       document.fonts.removeEventListener('loadingdone',redraw)
     }
-  }, [sectors, canvasRef, settled, ticks])
+  }, [sectors, canvasRef, settled])
 
-  return <canvas ref={canvasRef} style={{pointerEvents: running ? "none" : "auto"}} role="img" aria-label={'Колесо выбора. Секторов: ' + sectors.length}
+  return <canvas ref={canvasRef} className={s.face} style={{pointerEvents: running ? "none" : "auto"}} role="img" aria-label={'Колесо выбора. Секторов: ' + sectors.length}
     onPointerMove={event => {
       const canvas = event.currentTarget
       const box = canvas.parentElement!.getBoundingClientRect()
@@ -147,7 +135,7 @@ export default function WheelCanvas({ sectors, canvasRef, settled, running }: {
       const r = Math.hypot(x,y)
       const origin = sectors[0]?.start ?? 0
       const angle = origin + (Math.atan2(y,x) - settled - origin + 2 * turn) % turn
-      const hit = r > 61 && r <= radius && sectors.find(s => angle >= s.start && angle < s.end)
+      const hit = r > 61 && r <= radius*faceScale(rim) && sectors.find(s => angle >= s.start && angle < s.end)
       canvas.title = hit ? hit.film.title + (chances ? ' · ' + hit.chance : '') : ''
     }}/>
 }

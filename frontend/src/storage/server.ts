@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { newId } from '../id'
-import { parseAppearance, type Appearance } from '../appearanceFormat'
+import { parseAppearance, storeTheme, type StoredTheme } from '../appearanceFormat'
 import { emptyAudio, type AudioLibrary } from '../audioFiles'
 import { withoutPreset, checkCatalog, type Catalog } from './lists'
 import type { Preferences, StorageAdapter } from './types'
@@ -77,7 +77,7 @@ function write(group: string, prepare: (form: FormData) => unknown) {
 
 type Entry = { id:string; name:string }
 type Gallery = {
-  theme: Omit<Appearance,'photo'|'image'> & {photo:number; image:number}
+  theme: StoredTheme
   backgrounds: Entry[]
   centers: Entry[]
 }
@@ -171,6 +171,7 @@ export const server: StorageAdapter = {
       const centers = await Promise.all(data.centers.map(item => loadImage(item,'hub')))
       const theme = parseAppearance(JSON.stringify({...data.theme,
         photo:backgrounds[data.theme.photo] ?? '', image:centers[data.theme.image] ?? '',
+        pointerImage:[...centers,...backgrounds][data.theme.pointerImage ?? -1] ?? '',
       }))
       return { theme, backgrounds, centers }
     } catch { return stop(offline) }
@@ -190,7 +191,7 @@ export const server: StorageAdapter = {
         return item
       }
       const result = {
-        theme:{ ...theme, photo:backgrounds.indexOf(theme.photo), image:centers.indexOf(theme.image) },
+        theme:storeTheme({theme,backgrounds,centers}),
         backgrounds:await Promise.all(backgrounds.map(src => entry(src,'bg'))),
         centers:await Promise.all(centers.map(src => entry(src,'hub'))),
       }

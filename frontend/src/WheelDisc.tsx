@@ -2,7 +2,8 @@ import WheelCanvas from './WheelCanvas'
 import { WheelEffects, WheelPointer, WinningSector } from './WheelEffects'
 import { VictoryEffects } from './VictoryEffects'
 import { EliminationEffects } from './EliminationEffects'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { WheelRim, faceScale } from './WheelRim'
 import { useAppearance } from './appearance'
 import type { Spin } from './useSpin'
 import s from './App.module.css'
@@ -18,11 +19,13 @@ export default function WheelDisc({ spin, center, result }: {
   result: ReactNode
 }) {
   const showingResult = spin.winner && !spin.confirmed
-  const { effectLevel, eliminationEffect, winEffect } = useAppearance(state => state.theme)
+  const { effectLevel, eliminationEffect, winEffect, rim, rimText, rimSeparator, rotateText } = useAppearance(state => state.theme)
   const style = spin.elimination && spin.films.length > 1 ? eliminationEffect : winEffect
   const effects = effectLevel !== 'off' && (spin.running || (showingResult && !!style))
-  return <div className={s.disc} data-effects={effects ? effectLevel : undefined}>
+  return <div className={s.disc} data-effects={effects ? effectLevel : undefined}
+    style={{'--face-scale':faceScale(rim)} as CSSProperties}>
     <div className={s.rotor}>
+      <WheelRim rim={rim} rimText={rimText} rimSeparator={rimSeparator} rotateText={rotateText}/>
       {spin.elimination && eliminationEffect && effectLevel !== 'off' &&
         <EliminationEffects spin={spin} style={eliminationEffect} level={effectLevel}/>}
       <WheelCanvas canvasRef={spin.canvasRef} sectors={spin.preview?.sectors ?? spin.sectors} running={spin.running}

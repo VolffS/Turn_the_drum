@@ -73,7 +73,16 @@ async function loadCatalog(initial = false) {
   useFilms.setState({ lists, listId:list.id, films:list.films, weighted:list.weighted, warning:'' })
 }
 
-export async function changeList(action: ListAction, value = '') {
+function makeFilms(titles:string[], films:Film[]) {
+  const used = new Set(films.map(f => f.color))
+  return titles.map((title, index) => {
+    const color = palette.find(c => !used.has(c)) ?? palette[(films.length + index) % palette.length]
+    used.add(color)
+    return { title, color, weight: 1, enabled: true, id: newId() }
+  })
+}
+
+export async function changeList(action: ListAction, value = '', initialTitles:string[] = []) {
   const current = active
   if (!current || useFilms.getState().busy) return
   useFilms.setState({ busy:true })
@@ -90,7 +99,7 @@ export async function changeList(action: ListAction, value = '') {
         gameSettings:copy ? current.gameSettings : undefined,
         preset:copy ? current.preset : undefined,
         weighted:copy && current.weighted,
-        films:copy ? current.films.map(f => ({...f,id:newId()})) : [],
+        films:copy ? current.films.map(f => ({...f,id:newId()})) : makeFilms(initialTitles, []),
       },true)
     }
     await loadCatalog()
@@ -171,12 +180,7 @@ export const useFilms = create<State & {
     const films = get().films
     const { titles } = parseTitles(text, films)
     if (!titles.length) return 0
-    const used = new Set(films.map(f => f.color))
-    const added = titles.map((title, index) => {
-      const color = palette.find(c => !used.has(c)) ?? palette[(films.length + index) % palette.length]
-      used.add(color)
-      return { title, color, weight: 1, enabled: true, id: newId() }
-    })
+    const added = makeFilms(titles, films)
     set(save([...films, ...added], get().weighted))
     return added.length
   },

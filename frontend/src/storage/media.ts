@@ -1,4 +1,4 @@
-import { parseAppearance, validImage, type Appearance, type Saved } from '../appearanceFormat'
+import { parseAppearance, validImage, storeTheme, type StoredTheme, type Saved } from '../appearanceFormat'
 import { channels, emptyAudio, includeFile, type AudioLibrary } from '../audioFiles'
 import { browserLimit, galleryBytes, MediaLimitError } from './quota'
 
@@ -82,7 +82,7 @@ export async function getAppearance(): Promise<Saved | undefined> {
         if (!Array.isArray(items) || !items.every(src => src && validImage(src)))
           throw new Error('Повреждена галерея')
       }
-      const saved: Omit<Appearance,'photo'|'image'> & {photo:number; image:number} = theme.result
+      const saved: StoredTheme = theme.result
       function image(items: string[], index: number) {
         if (index === -1) return ''
         if (!Number.isInteger(index) || !items[index]) throw new Error('Повреждён выбор изображения')
@@ -90,6 +90,7 @@ export async function getAppearance(): Promise<Saved | undefined> {
       }
       return { backgrounds:bg, centers:hub, theme:parseAppearance(JSON.stringify({
         ...saved, photo:image(bg,saved.photo), image:image(hub,saved.image),
+        pointerImage:image([...hub,...bg],saved.pointerImage ?? -1),
       })) }
     }
   })
@@ -98,7 +99,8 @@ export async function getAppearance(): Promise<Saved | undefined> {
     if (raw !== null) {
       const theme = parseAppearance(raw)
       appearanceReady = true
-      const value = { theme, backgrounds:theme.photo ? [theme.photo] : [], centers:theme.image ? [theme.image] : [] }
+      const value = { theme, backgrounds:theme.photo ? [theme.photo] : [],
+        centers:[...new Set([theme.image,theme.pointerImage].filter(Boolean))] }
       await saveAppearance(value)
       try { localStorage.removeItem(legacyKey) } catch { /* IndexedDB уже содержит оформление. */ }
     }
@@ -117,7 +119,7 @@ export async function saveAppearance({ theme, backgrounds, centers }: Saved) {
       store.put(centers,'centers')
       store.put(bytes,'bytes')
     }
-    store.put({ ...theme, photo:backgrounds.indexOf(theme.photo), image:centers.indexOf(theme.image) }, 'theme')
+    store.put(storeTheme({theme,backgrounds,centers}), 'theme')
     return () => { previous = { theme, backgrounds, centers } }
   })
   await (changed ? withSpace('images',bytes,write) : write())

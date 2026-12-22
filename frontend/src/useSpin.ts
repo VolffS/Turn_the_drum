@@ -78,7 +78,7 @@ export function useSpin() {
     setConfirmed(false)
     setSettled(angle)
     if (canvasRef.current) {
-      canvasRef.current.style.transform = 'rotate(' + angle + 'rad)'
+      canvasRef.current.parentElement?.style.setProperty('--wheel-angle',angle+'rad')
       canvasRef.current.title = ''
     }
   }
@@ -162,7 +162,7 @@ export function useSpin() {
     const startedAt = new Date().toISOString()
     setDuration(seconds)
     const { target, distance } = destination(result, settled, seconds)
-    const rotate = (angle: number) => { canvas.style.transform = 'rotate(' + angle + 'rad)' }
+    const rotate = (angle: number) => { canvas.parentElement?.style.setProperty('--wheel-angle',angle+'rad') }
     function finish(winning: Sector, durationMs = 0) {
       frame.current = null
       window.clearTimeout(musicTimer.current)
@@ -259,7 +259,7 @@ export function useSpin() {
   function realign(participants: Film[], value: number) {
     const updated = winner && layout(participants, weighted, value, elimination).find(s => s.film.id === winner.film.id)
     const angle = updated ? -Math.PI / 2 - (updated.start + updated.end) / 2 : 0
-    if (canvasRef.current) canvasRef.current.style.transform = 'rotate(' + angle + 'rad)'
+    canvasRef.current?.parentElement?.style.setProperty('--wheel-angle',angle+'rad')
     setSettled(angle)
     setWinner(updated)
   }

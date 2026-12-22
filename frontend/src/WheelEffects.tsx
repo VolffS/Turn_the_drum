@@ -1,4 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react'
+import PointerArt from './PointerArt'
+import { faceScale } from './WheelRim'
 import { turn, underPointer, type Sector } from './spin'
 import type { WheelState } from './WheelDisc'
 import type { Appearance, EffectStyle } from './appearanceFormat'
@@ -103,15 +105,17 @@ function SectorAccent({ spin }: { spin: WheelState }) {
 }
 
 export function WheelEffects({ spin }: { spin: WheelState }) {
+  const scale = useAppearance(state=>faceScale(state.theme.rim))
   return <svg className={s.effects} viewBox="-320 -320 640 640" aria-hidden="true">
     {spin.running
       ? <circle className={s.sweep} r="309" pathLength="100" strokeDasharray="12 38" strokeLinecap="round"/>
-      : <SectorAccent spin={spin}/>}
+      : <g transform={'scale('+scale+')'}><SectorAccent spin={spin}/></g>}
     <circle className={s.rim} r="309"/>
   </svg>
 }
 
 export function WheelPointer({ spin, enabled }: { spin: WheelState, enabled: boolean }) {
+  const theme = useAppearance(state=>state.theme)
   const ref = useRef<SVGGElement>(null)
   const boundary = spin.pointed?.start
   const previous = useRef<number | undefined>(undefined)
@@ -131,9 +135,9 @@ export function WheelPointer({ spin, enabled }: { spin: WheelState, enabled: boo
       { transform: 'rotate(0deg)' },
     ], { duration: 135, easing: 'ease-out' })
   }, [enabled, spin.running, boundary])
-  return <g ref={ref} style={{transformBox:'fill-box', transformOrigin:'50% 29%'}}>
-    <path d="M-19 -309 Q-22 -325 0 -325 Q22 -325 19 -309 L0 -266Z"
-      fill="white" stroke="#161c2e" strokeWidth="3" strokeLinejoin="round"/>
-    <circle cy="-308" r="6" fill="var(--accent)"/>
+  return <g transform="translate(0 -308)">
+    <g ref={ref} style={{transformOrigin:'0px 0px'}}>
+      <PointerArt theme={theme}/>
+    </g>
   </g>
 }

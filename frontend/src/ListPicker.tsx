@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Button, Menu, Modal, NativeSelect, TextInput } from '@mantine/core'
+import { Button, Menu, Modal, NativeSelect, Radio, TextInput } from '@mantine/core'
 import { storage } from './storage'
 import { useAppearance } from './appearance'
 import { useTrack } from './audioLibrary'
-import { IconPalette, IconCopy, IconDots, IconPencil, IconPlus, IconTrash, IconX } from '@tabler/icons-react'
+import { IconDownload, IconUpload, IconPalette, IconCopy, IconDots, IconPencil, IconPlus, IconTrash, IconX } from '@tabler/icons-react'
 import { changeList, searchKey, undoMs, useFilms, type ListAction } from './films'
 import s from './App.module.css'
 
@@ -12,10 +12,23 @@ const titles = {
 }
 type Dialog = Exclude<ListAction,'select'>
 
-export function ListPicker({ compact = false, locked = false }) {
+function downloadTitles(name:string, films:{title:string}[]) {
+  const text = films.map(f => f.title).join('\r\n')
+  const url = URL.createObjectURL(new Blob([text], {type:'text/plain;charset=utf-8'}))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = (name.replace(/[<>:"/\\|?*]/g,'_').replace(/[. ]+$/,'') || 'Список') + '.txt'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+
+export function ListPicker({ compact = false, locked = false, onImport }: {
+  compact?:boolean; locked?:boolean; onImport?:()=>void
+}) {
   const { lists, listId, busy, warning } = useFilms()
   const current = lists.find(item => item.id === listId)
   const [dialog,setDialog] = useState<Dialog>()
+  const [exportScope,setExportScope] = useState<string>()
   const [name,setName] = useState('')
   const [choices,setChoices] = useState<string[]>()
   const [error,setError] = useState('')
@@ -23,6 +36,11 @@ export function ListPicker({ compact = false, locked = false }) {
   const loading = useTrack(state=>state.busy)
   const uploading = useAppearance(state=>state.pendingUploads > 0)
   if (!current) return null
+  const activeFilms = compact ? [] : current.films.filter(film=>film.enabled)
+  const exportList = () => {
+    if (activeFilms.length === current.films.length) downloadTitles(current.name,current.films)
+    else setExportScope('all')
+  }
   const blocked = locked || uploading || loading || busy || !!warning
   const duplicate = lists.some(item => (dialog !== 'rename' || item.id !== listId) &&
     searchKey(item.name) === searchKey(name))
@@ -54,6 +72,10 @@ export function ListPicker({ compact = false, locked = false }) {
       <button className={s.batch} disabled={blocked} onClick={()=>open('create')} aria-label="Новый список">
         <IconPlus size={18}/><span>Новый список</span>
       </button>
+      <button className={s.transfer} disabled={blocked} onClick={onImport}
+        aria-label="Импорт из TXT" title="Импорт из TXT"><IconUpload size={19} aria-hidden/></button>
+      <button className={s.transfer} disabled={blocked || !current.films.length} onClick={exportList}
+        aria-label="Экспорт в TXT" title="Экспорт в TXT"><IconDownload size={19} aria-hidden/></button>
       <Menu position="bottom-end">
         <Menu.Target><button aria-label="Управление списком" disabled={blocked}><IconDots/></button></Menu.Target>
         <Menu.Dropdown>
@@ -64,11 +86,30 @@ export function ListPicker({ compact = false, locked = false }) {
           <Menu.Item leftSection={<IconPencil size={17}/>} onClick={()=>open('rename')}>Переименовать</Menu.Item>
           <Menu.Item leftSection={<IconCopy size={17}/>} onClick={()=>open('copy')}>Дублировать</Menu.Item>
           <Menu.Divider/>
+          <Menu.Item leftSection={<IconUpload size={17}/>} onClick={onImport}>Импорт из TXT</Menu.Item>
+          <Menu.Item leftSection={<IconDownload size={17}/>} disabled={!current.films.length}
+            onClick={exportList}>Экспорт в TXT</Menu.Item>
+          <Menu.Divider/>
           <Menu.Item color="red" disabled={lists.length === 1} leftSection={<IconTrash size={17}/>}
             onClick={()=>open('delete')}>Удалить список</Menu.Item>
           {lists.length === 1 && <Menu.Label>Нужен хотя бы один список</Menu.Label>}
         </Menu.Dropdown>
       </Menu>
+      {exportScope && <Modal opened centered title="Экспорт в TXT" onClose={()=>setExportScope(undefined)}
+        closeButtonProps={{'aria-label':'Закрыть'}}>
+        <Radio.Group label="Кого включить в файл?" value={exportScope} onChange={setExportScope}>
+          <Radio mt="sm" value="all" label={'Весь список · '+current.films.length}/>
+          <Radio mt="sm" value="active" label={'Только участники в колесе · '+activeFilms.length}
+            disabled={!activeFilms.length} description={!activeFilms.length ? 'Все участники исключены' : undefined}/>
+        </Radio.Group>
+        <div className={s.listActions}>
+          <Button variant="default" onClick={()=>setExportScope(undefined)}>Отмена</Button>
+          <Button onClick={()=>{
+            downloadTitles(current.name,exportScope === 'active' ? activeFilms : current.films)
+            setExportScope(undefined)
+          }}>Скачать TXT</Button>
+        </div>
+      </Modal>}
       {dialog && <Modal opened centered title={titles[dialog]} onClose={()=>setDialog(undefined)}
         closeButtonProps={{'aria-label':'Закрыть'}}>
         <form onSubmit={event=>{

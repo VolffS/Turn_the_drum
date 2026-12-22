@@ -1,14 +1,14 @@
 import React, { useRef, useState } from 'react'
-import { Button, Modal, Switch, Textarea, TextInput } from '@mantine/core'
-import { IconPlus, IconSearch, IconTrash, IconX, IconList, IconPencil } from '@tabler/icons-react'
-import { useFilms, parseTitles, searchKey, distribution, type Film } from './films'
+import { Button, Modal, NativeSelect, Switch, Textarea, TextInput } from '@mantine/core'
+import { IconPlus, IconSearch, IconTrash, IconX, IconList, IconPencil, IconUpload } from '@tabler/icons-react'
+import { changeList, useFilms, parseTitles, searchKey, distribution, type Film } from './films'
 import { useAppearance } from './appearance'
 import FilmEditor from './FilmEditor'
 import { ListPicker } from './ListPicker'
 import s from './App.module.css'
 
 export default function FilmList() {
-  const { films, add, remove, update, weighted, setWeighted } = useFilms()
+  const { films, add, remove, update, weighted, setWeighted, lists, listId, busy } = useFilms()
   const { chances, accent } = useAppearance(state => state.theme)
   const [editing, setEditing] = useState<Film | null>(null)
   const { active, chance } = distribution(films, weighted)
@@ -16,12 +16,66 @@ export default function FilmList() {
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [batch, setBatch] = useState<string | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [choosing,setChoosing] = useState(false)
+  const [dragging,setDragging] = useState(false)
+  const [reading,setReading] = useState(false)
+  const readId = useRef(0)
+  const [fileName,setFileName] = useState('')
+  const [fileError,setFileError] = useState('')
+  const [createNew,setCreateNew] = useState(false)
+  const [listName,setListName] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLOListElement>(null)
   const filter = searchKey(query)
   const visible = filter ? films.filter(f => searchKey(f.title).includes(filter)) : films
-  const { titles, duplicates } = parseTitles(batch ?? '', films)
+  const { titles, duplicates } = parseTitles(batch ?? '', createNew ? [] : films)
+  const duplicateName = createNew && lists.some(item=>searchKey(item.name) === searchKey(listName))
+
+  function closeBatch() {
+    readId.current++
+    setReading(false)
+    setChoosing(false)
+    setDragging(false)
+    setFileError('')
+    setBatch(null)
+    setFileName('')
+    setCreateNew(false)
+  }
+
+  async function importFile(files:FileList) {
+    if (reading) return
+    if (files.length !== 1) {
+      setFileError('Выберите один TXT-файл.')
+      return
+    }
+    const file = files[0]
+    setFileError('')
+    if (!/\.txt$/i.test(file.name)) {
+      setFileError('Выберите текстовый файл с расширением .txt.')
+      return
+    }
+    const id = ++readId.current
+    setReading(true)
+    try {
+      const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+      if (id !== readId.current) return
+      if (text.includes('\0')) throw new Error()
+      if (!text.trim()) {
+        setFileError('Файл пуст. Укажите хотя бы одно название.')
+        return
+      }
+      setFileName(file.name)
+      setChoosing(false)
+      setListName(file.name.slice(0,-4))
+      setBatch(text)
+    } catch {
+      if (id === readId.current) setFileError('Не удалось прочитать файл. Сохраните его как TXT в кодировке UTF-8.')
+    } finally {
+      if (id === readId.current) setReading(false)
+    }
+  }
 
   function submit(text: string) {
     if (!add(text)) {
@@ -31,7 +85,7 @@ export default function FilmList() {
     }
     setError('')
     if (batch === null) setTitle('')
-    setBatch(null)
+    closeBatch()
     setQuery('')
     requestAnimationFrame(() => {
       input.current?.focus({ preventScroll: true })
@@ -40,7 +94,7 @@ export default function FilmList() {
   }
 
   return <section className={s.library} aria-label="Управление участниками">
-    <ListPicker/>
+    <ListPicker onImport={()=>setChoosing(true)}/>
     <div className={s.tools}>
       <form onSubmit={event => { event.preventDefault(); submit(title) }}>
         <TextInput ref={input} value={title} placeholder="Название" aria-label="Название"
@@ -101,13 +155,50 @@ export default function FilmList() {
       <h2>{filter ? 'Ничего не найдено' : 'Список пока пуст'}</h2>
       <p>{filter ? 'Измените запрос или очистите поиск.' : 'Введите название и нажмите Enter. Чтобы добавить несколько участников, вставьте список по одному в строке.'}</p>
     </div>}
-    <Modal opened={batch !== null} onClose={() => setBatch(null)} centered title="Добавить участников списком"
+    <Modal opened={choosing || batch !== null} onClose={closeBatch} centered title={choosing || fileName ? 'Импорт из TXT' : 'Добавить участников списком'}
       closeButtonProps={{'aria-label':'Закрыть'}} size="lg">
+      {choosing ? <>
+        <input hidden ref={fileInput} type="file" accept=".txt" onChange={event=>{
+          const files = event.currentTarget.files
+          if (files?.length) void importFile(files)
+          event.currentTarget.value = ''
+        }}/>
+        <button type="button" className={s.dropZone} data-autofocus data-dragging={dragging}
+          aria-busy={reading} onClick={()=>{if (!reading) fileInput.current?.click()}}
+          onDragOver={event=>{event.preventDefault(); setDragging(true)}}
+          onDragLeave={()=>setDragging(false)}
+          onDrop={event=>{
+            event.preventDefault()
+            setDragging(false)
+            void importFile(event.dataTransfer.files)
+          }}>
+          <IconUpload size={32} aria-hidden/>
+          <strong>Перетащите сюда TXT-файл</strong>
+          <span>Кодировка UTF-8, одно название в каждой строке</span>
+          <b>{reading ? 'Читаем файл…' : 'Выбрать файл'}</b>
+        </button>
+        {fileError && <p role="alert">{fileError}</p>}
+      </> : <>
+      {fileName && <>
+        <NativeSelect autoFocus label="Куда добавить участников" description={fileName} mb="sm"
+          value={createNew ? 'new' : 'current'} onChange={event=>setCreateNew(event.currentTarget.value === 'new')}>
+          <option value="current">Текущий список · {lists.find(item=>item.id === listId)?.name}</option>
+          <option value="new">Новый список</option>
+        </NativeSelect>
+        {createNew && <TextInput label="Название нового списка" required mb="sm" value={listName}
+          error={duplicateName ? 'Такой список уже существует' : !listName.trim() ? 'Введите название списка' : undefined}
+          onChange={event=>setListName(event.currentTarget.value)}/>}
+      </>}
       <Textarea data-autofocus label="По одному участнику в строке" value={batch ?? ''} minRows={6} autosize maxRows={10}
         placeholder={'Интерстеллар\nАтака титанов\nШерлок'} onChange={event => setBatch(event.target.value)}/>
       <p role="status">К добавлению · {titles.length}　Пропущено повторов · {duplicates}</p>
       {titles.length > 0 && <ol className={s.preview}>{titles.map(name => <li key={name}>{name}</li>)}</ol>}
-      <Button fullWidth disabled={!titles.length} onClick={() => submit(batch ?? '')}>Добавить ({titles.length})</Button>
+      <Button fullWidth disabled={busy || !titles.length || (createNew && (!listName.trim() || duplicateName))}
+        onClick={() => {
+          if (createNew) void changeList('create',listName,titles)
+          else submit(batch ?? '')
+        }}>{createNew ? 'Создать список' : 'Добавить'} ({titles.length})</Button>
+      </>}
     </Modal>
   </section>
 }

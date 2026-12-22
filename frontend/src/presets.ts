@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { parseEffects } from './appearanceFormat'
+import { parseEffects, parsePointer, parseRim } from './appearanceFormat'
 import { includeFile } from './audioFiles'
 import { storage } from './storage'
 import { useAppearance, parseAppearance, flushAppearance, type Appearance } from './appearance'
@@ -55,7 +55,12 @@ export async function confirmRemoval(target:Removal) {
       return window.confirm(['Удалить «'+target.file.name+'» из общей аудиотеки?',...details].join('\n'))
     } else {
       const id = key(target.src)
-      affected = items.filter(p => p.theme[target.field] === id)
+      const gallery = useAppearance.getState()
+      const other = target.field === 'image' ? gallery.backgrounds : gallery.centers
+      const lastCopy = !other.includes(target.src)
+      affected = items.filter(p => p.theme[target.field] === id || (lastCopy && p.theme.pointerImage === id))
+      if (!affected.length && lastCopy && gallery.theme.pointerImage === target.src)
+        return window.confirm('Удалить изображение указателя? Вместо него появится «Капля».')
     }
     if (!affected.length) return true
     const names = affected.map(p => '«'+p.name+'»').join(', ')
@@ -73,8 +78,9 @@ function same<T extends object>(a:T,b:T) {
 }
 
 export function appearanceDiffers(theme:Appearance,target:Appearance) {
-  const {photo,image,...style} = theme
+  const {photo,image,pointerImage,...style} = theme
   return !same(style,target) ||
+    (theme.pointer === 'custom' && key(pointerImage) !== target.pointerImage) ||
     (theme.background === 'custom' && key(photo) !== target.photo) ||
     (theme.center === 5 && key(image) !== target.image)
 }
@@ -89,7 +95,7 @@ export async function capture(name:string) {
   }
   return {name, sound:useSound.getState(), audio,
     theme:{...theme,photo:theme.background === 'custom' ? key(theme.photo) : '',
-      image:theme.center === 5 ? key(theme.image) : ''}}
+      pointerImage:key(theme.pointerImage),image:theme.center === 5 ? key(theme.image) : ''}}
 }
 
 type Bundle = {theme:Appearance; files:Partial<AudioMap<File>>}
@@ -104,6 +110,7 @@ export function resolveTheme(p:Preset, incoming?:Bundle) {
     return saved
   }
   return {...p.theme,
+    pointerImage:find([...gallery.centers,...gallery.backgrounds],p.theme.pointerImage,incoming?.theme.pointerImage),
     photo:find(gallery.backgrounds,p.theme.photo,incoming?.theme.photo),
     image:find(gallery.centers,p.theme.image,incoming?.theme.image)}
 }
@@ -141,7 +148,7 @@ async function loadPresets() {
   usePresets.setState({items:undefined})
   const data = await storage.getSettings('presets')
   const items = (data?.items ?? []).map(({name,theme,sound,audio}) => ({
-    name,theme:{...theme,...parseEffects(theme)},sound,audio,
+    name,theme:{...theme,...parseEffects(theme),...parsePointer(theme),...parseRim(theme)},sound,audio,
   }))
   usePresets.setState({items})
   return items
@@ -258,6 +265,9 @@ export async function apply(p:Preset,incoming?:Bundle) {
   const gallery = useAppearance.getState()
   let bytes = theme.photo && !gallery.backgrounds.includes(theme.photo) ? imageBytes(theme.photo) : 0
   if (theme.image && !gallery.centers.includes(theme.image)) bytes += imageBytes(theme.image)
+  if (theme.pointerImage && theme.pointerImage !== theme.image && theme.pointerImage !== theme.photo &&
+      !gallery.centers.includes(theme.pointerImage) && !gallery.backgrounds.includes(theme.pointerImage))
+    bytes += imageBytes(theme.pointerImage)
   const tracks = useTrack.getState()
   const list = [...tracks.files]
   const selected = {...tracks.selected}
@@ -304,12 +314,13 @@ export async function unpack(file:File):Promise<{theme:Appearance; preset?:undef
   const legacy = /\.json$/i.test(file.name)
   const length = legacy ? file.size : new DataView(await file.slice(0,4).arrayBuffer()).getUint32(0)
   let offset = legacy ? 0 : 4
-  if (length > 28000000 || length + offset > file.size) throw new Error()
+  // Up to three base64-encoded images of 10 MiB each.
+  if (length > 42000000 || length + offset > file.size) throw new Error()
   const text = await file.slice(offset,offset+length).text()
   offset += length
   const data = legacy ? null : JSON.parse(text)
   const theme = parseAppearance(legacy ? text : JSON.stringify(data.theme))
-  for (const src of [theme.image,theme.photo]) {
+  for (const src of new Set([theme.image,theme.photo,theme.pointerImage])) {
     if (!src) continue
     const img = new Image()
     img.src = src
@@ -352,6 +363,6 @@ export async function unpack(file:File):Promise<{theme:Appearance; preset?:undef
   if (offset !== file.size) throw new Error()
   const preset:Preset = {name:data.name.trim(),
     sound:{muted,volume,music,mechanics,victory},audio,
-    theme:{...theme,photo:key(theme.photo),image:key(theme.image)}}
+    theme:{...theme,photo:key(theme.photo),image:key(theme.image),pointerImage:key(theme.pointerImage)}}
   return {preset,theme,files}
 }

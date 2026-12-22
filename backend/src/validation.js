@@ -78,6 +78,21 @@ function validateOptions(value, global = false) {
   if (pause !== undefined) requireValid(Number.isInteger(pause) && pause >= 1 && pause <= 30)
 }
 
+function validatePointer(theme,validRef,empty) {
+  const {pointer,pointerImage,pointerSize,pointerTip} = theme
+  if ([pointer,pointerImage,pointerSize,pointerTip].every(v=>v === undefined)) return
+  requireValid(['drop','lever','cat','custom'].includes(pointer) && flag(pointerTip) &&
+    Number.isInteger(pointerSize) && pointerSize >= 50 && pointerSize <= 150 &&
+    validRef(pointerImage) && (pointer === 'custom') === (pointerImage !== empty))
+}
+
+function validateRim({rim,rimText,rimSeparator,rotateText}) {
+  if ([rim,rimText,rimSeparator,rotateText].every(v=>v === undefined)) return
+  requireValid(['ticks','lights','text','credits','off'].includes(rim) &&
+    typeof rimText === 'string' && Array.from(rimText).length <= 60 &&
+    ['•','◆','★','|'].includes(rimSeparator) && flag(rotateText))
+}
+
 function validateEffects(theme) {
   const styles = ['', 'premiere','neon','confetti','minimal']
   const {winEffect,eliminationEffect,effectLevel} = theme
@@ -100,7 +115,9 @@ export function validate(group, value) {
       const t = item.theme
       requireValid(t)
       validateEffects(t)
+      validateRim(t)
       const ref = id => typeof id === 'string' && (id === '' || /^[a-f0-9]{16}-[0-9]+$/.test(id))
+      validatePointer(t,ref,'')
       requireValid(t && color(t.accent) && flag(t.chances) && flag(t.ticks) &&
         ['plain','stars','custom'].includes(t.background) && index(t.center,6) && t.center >= 0 &&
         ref(t.photo) && ref(t.image) && Boolean(t.photo) === (t.background === 'custom') &&
@@ -129,7 +146,9 @@ export function validate(group, value) {
     const { theme, backgrounds, centers } = value
     requireValid(theme)
     validateEffects(theme)
+    validateRim(theme)
     requireValid([backgrounds,centers].every(list => Array.isArray(list) && unique(list)))
+    validatePointer(theme,id=>index(id,centers.length+backgrounds.length),-1)
     requireValid(theme && color(theme.accent) && flag(theme.chances) && flag(theme.ticks) &&
       ['plain','stars','custom'].includes(theme.background) && index(theme.photo, backgrounds.length) &&
       index(theme.image, centers.length) && index(theme.center,6) && theme.center >= 0 &&

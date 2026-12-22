@@ -6,10 +6,17 @@ import { defaults, validImage, type Appearance, type Saved } from './appearanceF
 export { defaults, parseAppearance, type Appearance } from './appearanceFormat'
 
 let pending = Promise.resolve()
+function resetMissingPointer(theme:Appearance, backgrounds:string[], centers:string[]) {
+  if (theme.pointerImage && !centers.includes(theme.pointerImage) && !backgrounds.includes(theme.pointerImage)) {
+    theme.pointerImage = ''
+    theme.pointer = 'drop'
+  }
+}
 export function flushAppearance() { return pending }
 function save({ theme, backgrounds, centers }: Saved) {
   if (globalStyle) {
     const saved = {...globalStyle.theme}
+    resetMissingPointer(saved,backgrounds,centers)
     if (saved.photo && !backgrounds.includes(saved.photo)) {
       saved.photo = ''
       if (saved.background === 'custom') saved.background = 'plain'
@@ -49,7 +56,8 @@ export const useAppearance = create<Saved & {
       return [...new Set([...list,...(extra ?? []),src].filter(Boolean))]
     }
     const backgrounds = include(prev.backgrounds, theme.photo, patch.photo ? additions : undefined)
-    const centers = include(prev.centers, theme.image, patch.image ? additions : undefined)
+    const hub = include(prev.centers, theme.image, patch.image ? additions : undefined)
+    const centers = backgrounds.includes(theme.pointerImage) ? hub : include(hub,theme.pointerImage)
     if (backgrounds !== prev.backgrounds || centers !== prev.centers)
       checkAddition(galleryBytes({backgrounds,centers}) - galleryBytes(prev))
     set({ theme, backgrounds, centers, warning:'' })
@@ -67,7 +75,9 @@ export const useAppearance = create<Saved & {
       if (theme.background === 'custom') theme.background = 'plain'
     }
     const group = center ? 'centers' : 'backgrounds'
-    set({ theme, [group]:prev[group].filter(item => item !== src), warning:'' })
+    const remaining = prev[group].filter(item => item !== src)
+    resetMissingPointer(theme,center ? prev.backgrounds : remaining,center ? remaining : prev.centers)
+    set({ theme, [group]:remaining, warning:'' })
     save(get())
   },
 }))
