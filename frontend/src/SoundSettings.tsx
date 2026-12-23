@@ -2,7 +2,7 @@ import { confirmRemoval } from './presets'
 import { WheelControlSwitch } from './WheelControls'
 import React, { useEffect, useRef } from 'react'
 import { Switch } from '@mantine/core'
-import { IconMusic, IconPlayerPlayFilled, IconPlayerStopFilled, IconTrash, IconUpload, IconChevronRight, IconCheck } from '@tabler/icons-react'
+import { IconPlayerPlayFilled, IconPlayerStopFilled, IconTrash, IconUpload, IconChevronRight, IconCheck, IconRestore } from '@tabler/icons-react'
 import { changeSound, previewTrack, stopPreview, useSound, useSoundWarning } from './wheelAudio'
 import { addTracks, selectTrack, removeTrack, useTrack, type Channel } from './audioLibrary'
 import { useAppearance } from './appearance'
@@ -10,7 +10,7 @@ import s from './Appearance.module.css'
 
 export const volumeLabels = {
   volume:'Общая громкость', music:'Музыка вращения',
-  mechanics:'Щелчки секторов (бета)', victory:'Сигнал победы',
+  mechanics:'Щелчки секторов', victory:'Сигнал победы',
 }
 
 export function Volume({ channel }: { channel: keyof typeof volumeLabels }) {
@@ -19,6 +19,25 @@ export function Volume({ channel }: { channel: keyof typeof volumeLabels }) {
     <input type="range" min={0} max={100} aria-label={volumeLabels[channel]} aria-valuetext={value+'%'} id={'sound-'+channel} value={value}
       onChange={event => changeSound({[channel]:event.currentTarget.valueAsNumber})}/>
     <output htmlFor={'sound-'+channel}>{value}%</output>
+  </div>
+}
+
+function ClickOffset() {
+  const ms = useSound(state => state.clickOffset)
+  const value = (ms > 0 ? '+' : '') + ms + ' мс'
+  return <div className={s.audioLevel}>
+    <label htmlFor="click-offset">Коррекция щелчков</label>
+    <div className={s.offset}>
+      <div className={s.audioLevel}>
+        <output htmlFor="click-offset">{value}</output>
+        <button type="button" aria-label="Сбросить коррекцию щелчков" title="Сбросить до 0 мс"
+          disabled={ms === 0} onClick={() => changeSound({clickOffset:0})}><IconRestore size={16}/></button>
+      </div>
+      <input id="click-offset" type="range" min={-200} max={200} step={5} value={ms}
+        aria-valuetext={ms ? Math.abs(ms) + ' мс ' + (ms < 0 ? 'раньше' : 'позже') : 'Без коррекции'}
+        onChange={event => changeSound({clickOffset:event.currentTarget.valueAsNumber})}/>
+      <small><span>Раньше</span><span>Позже</span></small>
+    </div>
   </div>
 }
 
@@ -45,6 +64,7 @@ function Library({ channel }: { channel: Channel }) {
     </summary>
     <div className={s.audioBody}>
       <div className={s.audioLevel}><label htmlFor={'sound-'+channel}>Громкость</label><Volume channel={channel}/></div>
+      {channel === 'mechanics' && <ClickOffset/>}
       {silent && <small>{sound.muted ? 'Звук выключен.' : 'Для прослушивания увеличьте громкость.'}</small>}
       <button className={s.pick} disabled={state.busy} aria-pressed={selected === -1} onClick={() => select(-1)}>
         <span>{fallback}</span>{selected === -1 && <IconCheck size={16}/>}
@@ -81,7 +101,7 @@ function Library({ channel }: { channel: Channel }) {
         <IconUpload size={17}/>Добавить аудио
       </button>
       <small>Общая аудиотека для музыки, щелчков и победы. MP3, WAV, OGG, M4A, AAC или FLAC до 50 МБ на файл.
-        {channel === 'mechanics' && ' Для щелчка используются первые 180 мс записи.'}</small>
+        {channel === 'mechanics' && ' Для щелчка используются до 180 мс записи после начальной тишины.'}</small>
     </div>
   </details>
 }
@@ -91,9 +111,7 @@ export default function SoundSettings() {
   const warning = [useTrack(state => state.warning), useSoundWarning()].filter(Boolean).join(' ')
   const accent = useAppearance(state => state.theme.accent)
   useEffect(() => () => stopPreview(), [])
-  return <>
-    <h2 id="sound"><IconMusic/>Звук</h2>
-    <section className={s.panel}>
+  return <section className={s.panel}>
       <div className={s.row}>
         <label htmlFor="mute">Выключить звук</label>
         <Switch id="mute" color={accent} checked={muted}
@@ -106,5 +124,4 @@ export default function SoundSettings() {
       <Library channel="victory"/>
       {warning && <div className={s.row} role="alert">{warning}</div>}
     </section>
-  </>
 }

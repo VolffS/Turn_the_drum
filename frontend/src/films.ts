@@ -31,12 +31,16 @@ export function distribution(films: Film[], weighted: boolean, elimination = fal
   const max = weighted ? active.reduce((m, f) => Math.max(m, f.weight), 0) : 1
   const share = (film: Film) => weighted ? film.weight / max : 1
   const total = active.reduce((sum, film) => sum + share(film), 0)
+  // Для доминирующего участника 1 - p может округлиться до нуля.
+  const dominant = elimination && total < 2 ? active.find(f => share(f) === 1) : undefined
+  const others = dominant ? active.reduce((sum, f) => f === dominant ? sum : sum + share(f), 0) : 0
   // Removing j with probability (1-p_j)/(n-1) leaves each survivor i with
   // conditional win chance p_i/(1-p_j). Summing over j != i gives p_i.
   const probability = (film: Film) => {
     if (!film.enabled || !total) return 0
     const p = share(film) / total
-    return elimination && active.length > 1 ? (1-p)/(active.length-1) : p
+    if (!elimination || active.length < 2) return p
+    return (film === dominant ? others / total : 1 - p) / (active.length - 1)
   }
   return {
     active,

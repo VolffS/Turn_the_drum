@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import type { Appearance, EffectStyle } from './appearanceFormat'
 import { neonPulse } from './neonPulse'
 import { turn } from './spin'
@@ -90,14 +90,15 @@ function minimal(c:Context, t:number) {
 
 const render = { premiere, confetti, minimal }
 
-export function VictoryEffects({ style, level }: { style:Style, level:Level }) {
+export function VictoryEffects({ style, level, onComplete }: { style:Style, level:Level, onComplete:()=>void }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const complete = useEffectEvent(onComplete)
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    if (motion.matches) return
+    if (motion.matches) return complete()
     const canvas = ref.current!
     const ctx = canvas.getContext('2d')
-    if (!ctx) return
+    if (!ctx) return complete()
     const size = Math.min(1600, Math.round(canvas.clientWidth * window.devicePixelRatio))
     canvas.width = canvas.height = size
     const extent = style === 'neon' ? 800 : 640
@@ -112,7 +113,7 @@ export function VictoryEffects({ style, level }: { style:Style, level:Level }) {
     const paint = (now:number) => {
       const t = (now - start) / 1000
       ctx.clearRect(-extent/2, -extent/2, extent, extent)
-      if (t >= duration) return
+      if (t >= duration) return complete()
       ctx.save()
       ctx.globalAlpha = clamp(t / .2) * clamp((duration - t) / 1.35)
       if (style === 'neon') neonPulse(ctx,t,t,1,'win')
@@ -120,10 +121,11 @@ export function VictoryEffects({ style, level }: { style:Style, level:Level }) {
       ctx.restore()
       frame = requestAnimationFrame(paint)
     }
-    motion.addEventListener('change', stop)
+    const reduce = () => { stop(); complete() }
+    motion.addEventListener('change', reduce)
     frame = requestAnimationFrame(paint)
     return () => {
-      motion.removeEventListener('change', stop)
+      motion.removeEventListener('change', reduce)
       stop()
     }
   }, [style, level])

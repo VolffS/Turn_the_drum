@@ -3,6 +3,7 @@ import { WheelEffects, WheelPointer, WinningSector } from './WheelEffects'
 import { VictoryEffects } from './VictoryEffects'
 import { EliminationEffects } from './EliminationEffects'
 import type { CSSProperties, ReactNode } from 'react'
+import { useState } from 'react'
 import { WheelRim, faceScale } from './WheelRim'
 import { useAppearance } from './appearance'
 import type { Spin } from './useSpin'
@@ -19,9 +20,12 @@ export default function WheelDisc({ spin, center, result }: {
   result: ReactNode
 }) {
   const showingResult = spin.winner && !spin.confirmed
+  const [completed, setCompleted] = useState(false)
+  if (!spin.winner && completed) setCompleted(false)
+  const showEffect = spin.winner && (!spin.confirmed || !completed)
   const { effectLevel, eliminationEffect, winEffect, rim, rimText, rimSeparator, rotateText } = useAppearance(state => state.theme)
   const style = spin.elimination && spin.films.length > 1 ? eliminationEffect : winEffect
-  const effects = effectLevel !== 'off' && (spin.running || (showingResult && !!style))
+  const effects = effectLevel !== 'off' && (spin.running || (showEffect && !!style))
   return <div className={s.disc} data-effects={effects ? effectLevel : undefined}
     style={{'--face-scale':faceScale(rim)} as CSSProperties}>
     <div className={s.rotor}>
@@ -32,10 +36,10 @@ export default function WheelDisc({ spin, center, result }: {
         settled={spin.preview?.transition.angle ?? spin.settled}/>
     </div>
     {effects && <WheelEffects spin={spin}/>}
-    {showingResult && !spin.running && !spin.pending && winEffect && effectLevel !== 'off' &&
+    {showEffect && !spin.running && !spin.pending && winEffect && effectLevel !== 'off' &&
       <>
         {spin.mode !== 'tournament' && <WinningSector spin={spin} style={winEffect} level={effectLevel}/>}
-        <VictoryEffects style={winEffect} level={effectLevel}/>
+        <VictoryEffects style={winEffect} level={effectLevel} onComplete={() => setCompleted(true)}/>
       </>}
     {showingResult && result}
     <svg className={s.pointer} viewBox="-320 -320 640 640" aria-hidden="true">

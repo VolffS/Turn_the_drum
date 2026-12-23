@@ -98,10 +98,9 @@ export async function getAppearance(): Promise<Saved | undefined> {
     const raw = localStorage.getItem(legacyKey)
     if (raw !== null) {
       const theme = parseAppearance(raw)
-      appearanceReady = true
       const value = { theme, backgrounds:theme.photo ? [theme.photo] : [],
         centers:[...new Set([theme.image,theme.pointerImage].filter(Boolean))] }
-      await saveAppearance(value)
+      await writeAppearance(value)
       try { localStorage.removeItem(legacyKey) } catch { /* IndexedDB уже содержит оформление. */ }
     }
   }
@@ -109,8 +108,12 @@ export async function getAppearance(): Promise<Saved | undefined> {
   return previous
 }
 
-export async function saveAppearance({ theme, backgrounds, centers }: Saved) {
+export async function saveAppearance(value: Saved) {
   if (!appearanceReady) throw new Error('Хранилище оформления недоступно')
+  await writeAppearance(value)
+}
+
+async function writeAppearance({ theme, backgrounds, centers }: Saved) {
   const changed = previous?.backgrounds !== backgrounds || previous?.centers !== centers
   const bytes = galleryBytes({backgrounds,centers})
   const write = () => transaction('media', 'appearance', 'readwrite', store => {
@@ -151,9 +154,11 @@ export async function getTracks():Promise<AudioLibrary> {
       const legacy = store.get('spin')
       const old = channels.map(c=>store.get(c))
       return () => ({shared:shared.result as AudioLibrary | undefined,
-        old:old.map((r,i)=>r.result ?? (i===0 && legacy.result ? {files:[legacy.result],selected:0} : undefined))})
+        old:old.map((r,i)=>r.result === undefined && i===0 && legacy.result !== undefined
+          ? {files:[legacy.result],selected:0} : r.result)})
     })
-    if (shared) {
+    if (shared !== undefined) {
+      if (!shared?.selected) throw new Error('Повреждена аудиотека')
       for (const c of channels) library({files:shared.files,selected:shared.selected[c]})
       return shared
     }
@@ -165,7 +170,15 @@ export async function getTracks():Promise<AudioLibrary> {
         if (j===selected) result.selected[c]=index
       }
     }
-    if (old.some(Boolean)) await writeTracks(result)
+    if (old.some(Boolean)) {
+      // WebKit can invalidate a File backed by a legacy record when that record
+      // is deleted. Read the bytes before replacing the old channels atomically.
+      for (const [i,file] of result.files.entries()) {
+        result.files[i] = new File([await file.arrayBuffer()], file.name,
+          { type:file.type, lastModified:file.lastModified })
+      }
+      await writeTracks(result)
+    }
     return result
   }
   const value = await (navigator.locks ? navigator.locks.request('turn-the-drum-media',load) : load())

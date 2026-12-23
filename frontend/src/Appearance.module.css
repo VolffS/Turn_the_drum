@@ -7,7 +7,16 @@
   font-size:0.875rem;
 }
 .page h2,.row,.presets>div,.icons,.swatches,.tiles,.center {display:flex;align-items:center;gap:10px}
-.page h2 {margin:0 0 16px;font-size:1.1875rem;scroll-margin-top:16px}
+.page h2 {margin:0;font-size:1.1875rem}
+.settingsSection {margin-bottom:12px}
+.settingsSection>summary {list-style:none;cursor:pointer;scroll-margin-top:16px;border-radius:10px;padding:10px 12px}
+.settingsSection>summary::-webkit-details-marker {display:none}
+.settingsSection:not([open])>summary {background:#1a1d24;border:1px solid #343943}
+.settingsSection>summary:hover {background:#212631}
+.settingsSection>summary:focus-visible {outline:2px solid var(--blue)}
+.settingsSection>summary svg {flex:none}
+.settingsSection>summary svg:last-child {margin-left:auto}
+.settingsSection[open]>summary svg:last-child {transform:rotate(90deg)}
 .page h2 svg {color:var(--blue)}
 .page h3 {margin:0 0 14px;font-size:0.9375rem}
 .music summary,.audioLevel,.audioFile,.volume {display:flex;align-items:center;gap:10px}
@@ -29,13 +38,17 @@
 .audioFile button:last-child:hover {color:#ff979d}
 .audioBody .audioAdd {border-style:dashed}
 .volume {width:min(100%,300px);flex-wrap:nowrap}
+.offset {width:min(100%,300px);min-width:0}
+.offset output {color:var(--blue);font-variant-numeric:tabular-nums}
+.offset input {width:100%;margin:0;accent-color:var(--accent);cursor:pointer}
+.offset small {display:flex;justify-content:space-between}
 .volume input {min-width:0;flex:1;accent-color:var(--accent);cursor:pointer}
 .volume output {width:44px;text-align:right;font-variant-numeric:tabular-nums;color:var(--blue)}
 .panel,.presets {border:1px solid #343943;border-radius:12px;background:#1a1d24;overflow:hidden}
 .panel {margin-bottom:28px}
 .contrastNote {flex-basis:100%}
 .row:has(.contrastNote) > label {flex:1;min-width:0;overflow-wrap:anywhere}
-html[data-high-contrast] .page :is(.panel,.presets,.textSizes,.panel>*+*,.effectControls button,.aside nav) {
+html[data-high-contrast] .page :is(.panel,.presets,.settingsSection>summary,.textSizes,.panel>*+*,.effectControls button,.aside nav) {
   border-color:var(--contrast-line);
 }
 html[data-high-contrast] .page .navGroup a[aria-current],
@@ -187,6 +200,7 @@ html[data-high-contrast] .page .swatches button[aria-pressed=true] {outline:2px 
 .duration input {width:72px;padding:6px;border:1px solid #393f4e;border-radius:6px;font:inherit}
 .overview select {text-overflow:ellipsis}
 @media (width > 1050px) {
+  .page {margin-bottom:0}
   .aside {
     position:sticky;
     --edge:24px;
@@ -220,7 +234,7 @@ html[data-high-contrast] .page .swatches button[aria-pressed=true] {outline:2px 
   .aside {display:contents}
   .aside nav {grid-row:1;display:flex;flex-wrap:wrap;margin-bottom:20px;gap:14px 24px}
   .navGroup {flex:1 1 190px}
-  .content h2 {scroll-margin-top:84px}
+  .settingsSection>summary {scroll-margin-top:84px}
   .aside .presets,.aside .clear {width:min(420px,100%);margin-bottom:12px}
 }
 @media(max-width:640px){

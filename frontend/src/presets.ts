@@ -5,7 +5,7 @@ import { storage } from './storage'
 import { useAppearance, parseAppearance, flushAppearance, type Appearance } from './appearance'
 import { commit, validate, useTrack, type Channel } from './audioLibrary'
 import { globalStyle, rememberStyle } from './globalStyle'
-import { levels, useSound, changeSound, stopPreview, type Levels } from './wheelAudio'
+import { levels, parseClickOffset, useSound, changeSound, stopPreview, type Levels } from './wheelAudio'
 import { checkAddition, imageBytes, MB } from './storage/quota'
 
 const channels: Channel[] = ['music','mechanics','victory']
@@ -148,7 +148,8 @@ async function loadPresets() {
   usePresets.setState({items:undefined})
   const data = await storage.getSettings('presets')
   const items = (data?.items ?? []).map(({name,theme,sound,audio}) => ({
-    name,theme:{...theme,...parseEffects(theme),...parsePointer(theme),...parseRim(theme)},sound,audio,
+    name,theme:{...theme,...parseEffects(theme),...parsePointer(theme),...parseRim(theme)},
+    sound:{...sound,clickOffset:parseClickOffset(sound.clickOffset)},audio,
   }))
   usePresets.setState({items})
   return items
@@ -362,7 +363,7 @@ export async function unpack(file:File):Promise<{theme:Appearance; preset?:undef
   }
   if (offset !== file.size) throw new Error()
   const preset:Preset = {name:data.name.trim(),
-    sound:{muted,volume,music,mechanics,victory},audio,
+    sound:{muted,volume,music,mechanics,victory,clickOffset:parseClickOffset(data.sound.clickOffset)},audio,
     theme:{...theme,photo:key(theme.photo),image:key(theme.image),pointerImage:key(theme.pointerImage)}}
   return {preset,theme,files}
 }

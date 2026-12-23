@@ -1,3 +1,4 @@
+import { stopPreview } from './wheelAudio'
 import { useFilms } from './films'
 import ListSettings from './ListSettings'
 import AccessibilitySettings from './AccessibilitySettings'
@@ -12,7 +13,7 @@ import SoundSettings from './SoundSettings'
 import { ColorInput, Switch, TextInput } from '@mantine/core'
 import { rimDefaults, rimStyles, separators } from './appearanceFormat'
 import { WheelRim } from './WheelRim'
-import { IconAccessible, IconPalette, IconPlus, IconCheck, IconWheel, IconMovie, IconSparkles,
+import { IconAccessible, IconChevronRight, IconPalette, IconPlus, IconCheck, IconWheel, IconMovie, IconSparkles,
   IconDice5, IconPhoto, IconBan, IconX, IconMusic, IconList, IconDatabase } from '@tabler/icons-react'
 import { prepareImage, useAppearance } from './appearance'
 import PointerArt from './PointerArt'
@@ -194,18 +195,38 @@ function PointerPicker() {
   </div>
 }
 
-const groups = [
+type SettingsLink = { id:string, label:string, heading?:string, Icon:typeof IconPalette }
+const groups: { title:string, links:SettingsLink[] }[] = [
   {title:'Пресеты', links:[
     {id:'appearance',label:'Внешний вид',Icon:IconPalette},
     {id:'wheel-style',label:'Колесо',Icon:IconWheel},
     {id:'sound',label:'Звук',Icon:IconMusic},
     {id:'effects',label:'Эффекты',Icon:IconSparkles},
   ]},
-  {title:'Списки', links:[{id:'lists',label:'Настройки списков',Icon:IconList}]},
+  {title:'Списки', links:[{id:'lists',label:'Настройки списков',heading:'Списки',Icon:IconList}]},
   {title:'Устройство', links:[{id:'accessibility',label:'Доступность',Icon:IconAccessible}]},
-  {title:'Хранилище', links:[{id:'storage',label:'Данные и медиатека',Icon:IconDatabase}]},
+  {title:'Хранилище', links:[{id:'storage',label:'Данные и медиатека',heading:'Хранилище',Icon:IconDatabase}]},
 ]
 const links = groups.flatMap(group=>group.links)
+
+const collapsed = new Set<string>()
+
+function SettingsSection({id, children}:{id:string, children:React.ReactNode}) {
+  const {Icon, heading, label} = links.find(link=>link.id === id)!
+  const [initialOpen] = useState(()=>!collapsed.has(id))
+  return <details className={s.settingsSection} open={initialOpen} onToggle={event=>{
+    if (event.currentTarget.open) collapsed.delete(id)
+    else {
+      collapsed.add(id)
+      if (id === 'sound') stopPreview()
+    }
+  }}>
+    <summary id={id}>
+      <h2><Icon aria-hidden/>{heading ?? label}<IconChevronRight size={18} aria-hidden/></h2>
+    </summary>
+    {children}
+  </details>
+}
 
 export default function SettingsPage() {
   const linked = useFilms(state=>state.lists.find(item=>item.id === state.listId)?.preset)
@@ -220,7 +241,7 @@ export default function SettingsPage() {
     function updateTop() {
       const top = Math.max(0, root.getBoundingClientRect().top)
       root.style.setProperty('--settings-top', top + 'px')
-      const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
+      const atEnd = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
       const threshold = Math.max(100,window.innerHeight * 0.18)
       let current = headings[0]
       for (const heading of headings) {
@@ -241,7 +262,7 @@ export default function SettingsPage() {
   }, [])
   return <div className={s.page} ref={page}>
     <div className={s.content}>
-      <h2 id="appearance"><IconPalette/>Внешний вид</h2>
+      <SettingsSection id="appearance">
       <section className={s.panel}>
         <div className={s.background}>
           <h3>Фон приложения</h3>
@@ -276,7 +297,8 @@ export default function SettingsPage() {
             onChange={e => change({chances:e.currentTarget.checked})}/>
         </div>
       </section>
-      <h2 id="wheel-style"><IconWheel/>Колесо</h2>
+      </SettingsSection>
+      <SettingsSection id="wheel-style">
       <section className={s.panel}>
         <RimPicker/>
         <WheelControlSwitch control="center"/>
@@ -286,17 +308,21 @@ export default function SettingsPage() {
           <div><h3>Центр колеса</h3><CenterPicker/><small>PNG, JPEG, WebP или GIF до 10 МБ на файл</small></div>
         </div>
       </section>
-      <SoundSettings/>
-      <EffectSettings/>
-      <ListSettings/>
-      <AccessibilitySettings/>
-      <StorageSettings/>
+      </SettingsSection>
+      <SettingsSection id="sound"><SoundSettings/></SettingsSection>
+      <SettingsSection id="effects"><EffectSettings/></SettingsSection>
+      <SettingsSection id="lists"><ListSettings/></SettingsSection>
+      <SettingsSection id="accessibility"><AccessibilitySettings/></SettingsSection>
+      <SettingsSection id="storage"><StorageSettings/></SettingsSection>
     </div>
     <aside className={s.aside}>
       <nav aria-label="Разделы настроек">
         {groups.map(group=><div key={group.title} className={s.navGroup}>
           <strong>{group.title}</strong>
-          {group.links.map(({id,label,Icon})=><a key={id} href={'#'+id}
+          {group.links.map(({id,label,Icon})=><a key={id} href={'#'+id} onClick={()=>{
+              const panel = document.getElementById(id)?.closest('details')
+              if (panel) panel.open = true
+            }}
             aria-current={section === id ? 'location' : undefined}>
             <Icon size={17} aria-hidden/>{label}
           </a>)}

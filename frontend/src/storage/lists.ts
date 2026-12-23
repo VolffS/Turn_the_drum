@@ -7,7 +7,7 @@ const key = 'turn-the-drum.lists.v1'
 const legacyKey = 'turn-the-drum.films.v1'
 export type Catalog = { schemaVersion: 1; activeListId: string; lists: FilmList[] }
 
-function checkFilms({ films, weighted }: Pick<FilmList, 'films' | 'weighted'>) {
+export function checkFilms({ films, weighted }: Pick<FilmList, 'films' | 'weighted'>) {
   const ids = new Set<string>()
   if (typeof weighted !== 'boolean' || !Array.isArray(films) || !films.every(f => {
     if (!f || typeof f.id !== 'string' || !f.id || ids.has(f.id) ||

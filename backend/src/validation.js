@@ -140,6 +140,9 @@ export function validate(group, value) {
   } else if (group === 'spin') {
     validateOptions(value,true)
   } else if (group === 'sound') {
+    const { clickOffset } = value
+    requireValid(clickOffset === undefined ||
+      (Number.isInteger(clickOffset) && Math.abs(clickOffset) <= 200 && clickOffset % 5 === 0))
     requireValid(flag(value.muted) && ['volume','music','mechanics','victory'].every(key =>
       Number.isInteger(value[key]) && value[key] >= 0 && value[key] <= 100))
   } else if (group === 'appearance') {

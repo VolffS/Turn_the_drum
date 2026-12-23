@@ -107,7 +107,7 @@ export default function Presets({clearDraft}:{clearDraft:()=>void}) {
     <h3>Пресеты</h3>
     <select aria-label="Пресет" disabled={disabled} value={selection}
       onChange={e=>choose(e.currentTarget.value)}>
-      <option value="">Текущие настройки</option>
+      <option value="">Новый пресет</option>
       <optgroup label="Оформление">
         <option value="plain">Классический</option><option value="stars">Космос</option>
       </optgroup>
@@ -126,7 +126,7 @@ export default function Presets({clearDraft}:{clearDraft:()=>void}) {
           return 'Пресет удалён'
         })
       }}>Удалить</button>}
-    <form onSubmit={e=>{
+    {!selection && <form onSubmit={e=>{
       e.preventDefault()
       void run(async()=>{
         const title = name.trim()
@@ -140,7 +140,7 @@ export default function Presets({clearDraft}:{clearDraft:()=>void}) {
       <input type="text" aria-label="Название пресета" placeholder="Название нового пресета" value={name}
         maxLength={60} disabled={disabled} onChange={e=>setName(e.target.value)}/>
       <button disabled={disabled || !name.trim()}>Сохранить как новый пресет</button>
-    </form>
+    </form>}
     <div className={s.transfer}>
       <button disabled={disabled} onClick={()=>run(async()=>{
         const p = selected ?? await capture('Мой пресет')
@@ -158,13 +158,13 @@ export default function Presets({clearDraft}:{clearDraft:()=>void}) {
       {message.text}
     </small>}
   </section>
-  <button className={s.clear} disabled={disabled || !canReset} onClick={()=>run(async()=>{
+  {selection && <button className={s.clear} disabled={disabled || !canReset} onClick={()=>run(async()=>{
     const target = editing ? resolveTheme(editing) : builtin(selection)
     clearDraft()
     useAppearance.getState().change({...target,photo:target.photo || theme.photo,image:target.image || theme.image})
     return 'Оформление восстановлено'
   })}>
     <IconRefresh size={16}/>Сбросить оформление
-  </button>
+  </button>}
   </>
 }

@@ -1,9 +1,15 @@
 import type { Change, Game } from '../history'
 import type { HistoryRecord } from '../results'
 
+let upgradeBlocked = false
 function database() {
   return new Promise<IDBDatabase>((resolve,reject) => {
+    if (upgradeBlocked) return reject(new Error('База истории занята'))
     const request = indexedDB.open('turn-the-drum.history',2)
+    request.onblocked = () => {
+      upgradeBlocked = true
+      reject(new Error('База истории занята'))
+    }
     request.onupgradeneeded = () => {
       // Существующие записи v1 в spins остаются нетронутыми.
       for (const name of ['drafts','games']) {
@@ -12,8 +18,13 @@ function database() {
         store.createIndex('startedAt','startedAt')
       }
     }
-    request.onerror = () => reject(request.error)
-    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => { upgradeBlocked = false; reject(request.error) }
+    request.onsuccess = () => {
+      if (upgradeBlocked) {
+        upgradeBlocked = false
+        request.result.close()
+      } else resolve(request.result)
+    }
   })
 }
 

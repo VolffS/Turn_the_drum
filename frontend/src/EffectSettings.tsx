@@ -1,6 +1,6 @@
 import { NativeSelect } from '@mantine/core'
 import { useState } from 'react'
-import { IconPlayerPlayFilled, IconSparkles } from '@tabler/icons-react'
+import { IconPlayerPlayFilled } from '@tabler/icons-react'
 import EffectPreview from './EffectPreview'
 import { useAppearance } from './appearance'
 import { effectLevels, effectStyles } from './appearanceFormat'
@@ -34,7 +34,6 @@ export default function EffectSettings() {
   const [preview,setPreview] = useState<'winEffect'|'eliminationEffect'>()
   const style = preview && theme[preview]
   return <>
-    <h2 id="effects"><IconSparkles aria-hidden/>Эффекты</h2>
     <section className={s.panel} aria-labelledby="effects">
       <div className={s.effectLevel}>
         <h3 id="effect-level">Уровень эффектов</h3>

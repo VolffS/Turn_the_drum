@@ -2,11 +2,11 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useFilms, type Film } from './films'
 import { replay, saveGame, useHistoryStatus, type Game, type Mode, type Round } from './history'
 import { newId } from './id'
-import { choose, destination, layout, randomInteger, travel, underPointer, type Sector } from './spin'
+import { choose, crossingTimes, destination, layout, randomInteger, travel, underPointer, type Sector } from './spin'
 import { drawBracket, nextMatch, recordWin, type Bracket } from './tournament'
 import { useSpinSettings } from './spinSettings'
 import { sectorTransition } from './sectorTransition'
-import { clickLeadMs, enableAudio, fadeMusic, playMusic, stopMusic, tickSound, winSound } from './wheelAudio'
+import { enableAudio, fadeMusic, playMusic, scheduleClicks, stopMusic, winSound } from './wheelAudio'
 
 export function useSpin() {
   const { films:catalogFilms, weighted:catalogWeighted } = useFilms()
@@ -137,10 +137,10 @@ export function useSpin() {
     const state = useFilms.getState()
     const snapshot = mode === 'normal' && state.films !== source
       ? layout(state.films, state.weighted, settings.split) : sectors
-    const selected = choose(elimination || draw ? films : state.films, state.weighted, elimination)
+    const selected = choose(elimination || draw ? films : state.films, game?.weighted ?? state.weighted, elimination)
     const copies = snapshot.filter(s => s.film.id === selected?.id)
+    if (!copies.length) return
     const result = copies[randomInteger(0, copies.length - 1)]
-    if (!result) return
     if (mode === 'normal') setRoster(state.films)
     else if (!roster) setRoster(source)
     const seconds = settings.random ? randomInteger(Number(settings.min), Number(settings.max)) : Number(settings.fixed)
@@ -194,12 +194,12 @@ export function useSpin() {
     setWinner(undefined)
     setRunning(true)
     canvas.title = ''
+    const clicks = crossingTimes(snapshot,settled,distance,seconds * 1000)
     playMusic()
-    musicTimer.current = window.setTimeout(stopMusic, seconds * 1000)
     const started = performance.now()
+    musicTimer.current = window.setTimeout(stopMusic, seconds * 1000)
+    scheduleClicks(started,clicks)
     let last = underPointer(snapshot, settled)
-    let soundSector = last
-    let soundTime = 0
     setCurrent(last)
     const tick = (now: number) => {
       const t = Math.max(0, now - started) / (seconds * 1000)
@@ -208,13 +208,6 @@ export function useSpin() {
       const angle = settled + distance * travel(t)
       rotate(angle)
       const sector = underPointer(snapshot, angle)
-      // Учитываем задержку вывода звука отдельно от отрисовки и выбора участника.
-      soundTime = Math.max(soundTime, Math.min(1, t + clickLeadMs() / (seconds * 1000)))
-      const audible = underPointer(snapshot, settled + distance * travel(soundTime))
-      if (audible !== soundSector) {
-        tickSound(now)
-        soundSector = audible
-      }
       if (sector !== last) {
         setCurrent(sector)
         last = sector

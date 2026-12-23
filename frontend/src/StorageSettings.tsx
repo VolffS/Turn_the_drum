@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Modal, Radio, Progress } from '@mantine/core'
 import { useQuota, formatMB } from './storage/quota'
-import { IconDatabase } from '@tabler/icons-react'
 import { flushAppearance } from './appearance'
 import { useTrack } from './audioLibrary'
 import { flushPresets } from './presets'
@@ -36,7 +35,6 @@ export function StorageSettings() {
   }
   const locked = changing || busy || pending > 0
   return <>
-    <h2 id="storage"><IconDatabase/>Хранилище</h2>
     <section className={s.panel} aria-label="Где хранить данные">
       <div className={s.quota}>
         <div><b>Медиатека</b><span>{ready ? formatMB(used) + ' из ' + formatMB(limit) : 'Загрузка…'}</span></div>

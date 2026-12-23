@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { NativeSelect, Switch } from '@mantine/core'
-import { IconList } from '@tabler/icons-react'
 import { useFilms, updateListSettings } from './films'
 import { sources, timingKeys, validOptions, type Overrides, type Settings, type Source } from './gameSettings'
 import { currentGlobals, timing } from './spinSettings'
@@ -96,7 +95,6 @@ export default function ListSettings() {
   const list = lists.find(item=>item.id === selectedId) ?? lists.find(item=>item.id === listId)
   const active = list?.id === listId
   return <>
-    <h2 id="lists"><IconList aria-hidden/>Списки</h2>
     <section className={s.panel+' '+s.overview} aria-labelledby="lists">
       <div className={s.listTitle}>
         <NativeSelect aria-label="Список для настройки" value={list?.id ?? ''}

@@ -1,4 +1,3 @@
-import { IconAccessible } from '@tabler/icons-react'
 import { Switch } from '@mantine/core'
 import { create } from 'zustand'
 import { getDevicePreferences, saveDevicePreferences } from './storage'
@@ -36,9 +35,7 @@ function changeSettings(change:Partial<Preferences>) {
 
 export default function AccessibilitySettings() {
   const {textSize,highContrast,warning} = useAccessibility()
-  return <>
-    <h2 id="accessibility"><IconAccessible aria-hidden/>Доступность</h2>
-    <section className={s.panel}>
+  return <section className={s.panel}>
       <div className={s.row}>
         <label htmlFor="high-contrast">Повышенная контрастность</label>
         <Switch id="high-contrast" color="var(--accent)" checked={highContrast}
@@ -61,5 +58,4 @@ export default function AccessibilitySettings() {
       </div>
       {warning && <div className={s.row} role="alert">Настройки доступности не сохранены и действуют до перезагрузки.</div>}
     </section>
-  </>
 }

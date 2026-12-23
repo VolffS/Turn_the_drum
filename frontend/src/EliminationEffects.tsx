@@ -152,8 +152,11 @@ export function EliminationEffects({ spin, style, level }: { spin:WheelState, st
   useLayoutEffect(() => {
     const before = previous.current
     previous.current = spin
-    if (spin.pending === before.pending && spin.finished === before.finished &&
-        spin.confirmed === before.confirmed) {
+    // Подтверждение оставляет переход поверх обновлённого колеса.
+    if (!spin.running && before.pending && !spin.pending &&
+        spin.removed.length === before.removed.length + 1) return
+    if (!spin.running && spin.pending === before.pending && spin.finished === before.finished &&
+        spin.removed.length === before.removed.length) {
       if (before.automatic !== spin.automatic || before.pause !== spin.pause)
         active.current?.setPause(pause)
       return
