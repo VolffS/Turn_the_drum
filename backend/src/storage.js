@@ -117,6 +117,17 @@ async function read(group) {
   return record
 }
 
+function parseRequestJson(text) {
+  try { return JSON.parse(text) }
+  catch { throw { status:400 } }
+}
+
+async function readRequestJson(req) {
+  const chunks = []
+  for await (const chunk of req) chunks.push(chunk)
+  return parseRequestJson(Buffer.concat(chunks).toString('utf8'))
+}
+
 async function update(req, group, current) {
   const size = Number(req.headers['content-length'])
   const limit = maxJson + (mediaGroups.includes(group) ? mediaLimitBytes : 0)
@@ -128,7 +139,7 @@ async function update(req, group, current) {
   }).formData()
   const json = form.get('value')
   requireValid(typeof json === 'string' && Buffer.byteLength(json) <= maxJson)
-  const value = JSON.parse(json)
+  const value = parseRequestJson(json)
   validate(group,value)
   const old = media(group,current.value)
   const next = media(group,value)
@@ -254,9 +265,7 @@ async function viewHistory(req, send) {
     if (req.method !== 'POST') return send(405,'text/plain','Method not allowed')
     const size = Number(req.headers['content-length'])
     requireValid(req.headers['content-type'] === 'application/json' && size > 0 && size <= maxJson)
-    const chunks = []
-    for await (const chunk of req) chunks.push(chunk)
-    const ids = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    const ids = await readRequestJson(req)
     requireValid(Array.isArray(ids) && ids.length && ids.every(id => typeof id === 'string'))
     // Удаляем только подтверждённые сессии из снимка, включая все раунды v1.
     const selected = new Set(ids)
@@ -277,12 +286,12 @@ async function changeGame(req, send) {
     return send(413,'text/plain','Record too large')
   try {
     requireValid(req.headers['content-type'] === 'application/json')
-    const chunks = []
-    for await (const chunk of req) chunks.push(chunk)
-    await storeGame(JSON.parse(Buffer.concat(chunks).toString('utf8')))
+    const change = await readRequestJson(req)
+    requireValid(change && typeof change === 'object')
+    await storeGame(change)
     return send(200,'application/json','{}')
   } catch (error) {
-    return send(error instanceof SyntaxError ? 400 : error.status ?? 500,'text/plain','History operation failed')
+    return send(error.status ?? 500,'text/plain','History operation failed')
   }
 }
 

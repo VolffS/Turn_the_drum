@@ -3,7 +3,7 @@ import { Button, Modal } from '@mantine/core'
 import { IconMovie, IconRefresh } from '@tabler/icons-react'
 import { useAppearance } from './appearance'
 import { effectStyles, type EffectStyle } from './appearanceFormat'
-import { palette } from './films'
+import { palette } from './filmModel'
 import { layout } from './spin'
 import { sectorTransition } from './sectorTransition'
 import WheelDisc, { type WheelState } from './WheelDisc'
@@ -26,7 +26,7 @@ function DemoWheel({ elimination }: { elimination:boolean }) {
   }, [])
   const pending = elimination && shown
   const spin:WheelState = {
-    canvasRef, films, sectors, settled:0, pointed:sectors[0], running:false,
+    canvasRef, films, sectors, settled:0, running:false,
     winner:shown ? sectors[0] : undefined, confirmed:false, draw:undefined,
     elimination, mode:elimination ? 'elimination' : 'normal', pending,
     finished:false, removed:[], automatic:false, pause:0, preview:pending ? preview : undefined,

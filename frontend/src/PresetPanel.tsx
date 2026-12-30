@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { unlinkPreset, useFilms } from './films'
 import { IconDownload, IconUpload, IconRefresh } from '@tabler/icons-react'
 import { defaults, useAppearance } from './appearance'
 import { useTrack } from './audioLibrary'
 import { storage } from './storage'
-import { readPresets, startEditing, usePresets, apply, appearanceDiffers, resolveTheme, capture, download, unpack, type Preset } from './presets'
+import { readPresets, startEditing, usePresets, apply, appearanceDiffers, resolveTheme, capture, download } from './presets'
+import { unpack, type Preset } from './presetFormat'
 import s from './Appearance.module.css'
 
 function builtin(value:string) {

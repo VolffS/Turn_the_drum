@@ -1,6 +1,7 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Button, ColorInput, Group, Modal, Stack, TextInput } from '@mantine/core'
-import { palette, searchKey, useFilms, type Film } from './films'
+import { palette, searchKey, type Film } from './filmModel'
+import { useFilms } from './films'
 import { useAppearance } from './appearance'
 
 export default function FilmEditor({ film, close }: { film: Film; close: () => void }) {

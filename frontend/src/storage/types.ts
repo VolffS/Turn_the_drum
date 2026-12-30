@@ -1,6 +1,6 @@
-import type { Film } from '../films'
+import type { Film } from '../filmModel'
 import type { Settings, Overrides } from '../gameSettings'
-import type { Levels } from '../wheelAudio'
+import type { Levels } from '../soundFormat'
 import type { Saved } from '../appearanceFormat'
 import type { AudioLibrary } from '../audioFiles'
 
@@ -25,7 +25,7 @@ export type FilmList = {
   weighted: boolean
   films: Film[]
 }
-export type Preferences = { presets: { items: import('../presets').Preset[] }; spin: Settings; sound: Levels }
+export type Preferences = { presets: { items: import('../presetFormat').Preset[] }; spin: Settings; sound: Levels }
 
 export interface StorageAdapter {
   getHistory(): Promise<import('../results').HistoryRecord[]>

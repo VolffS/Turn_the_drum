@@ -1,6 +1,6 @@
 import type { Appearance } from './appearanceFormat'
 import type { AudioLibrary } from './audioFiles'
-import type { Levels } from './wheelAudio'
+import type { Levels } from './soundFormat'
 
 // While editing a linked preset, only library changes belong in global storage.
 type GlobalStyle = {

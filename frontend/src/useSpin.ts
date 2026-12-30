@@ -1,5 +1,7 @@
+import { createStore } from 'zustand/vanilla'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { useFilms, type Film } from './films'
+import type { Film } from './filmModel'
+import { useFilms } from './films'
 import { replay, saveGame, useHistoryStatus, type Game, type Mode, type Round } from './history'
 import { newId } from './id'
 import { choose, crossingTimes, destination, layout, randomInteger, travel, underPointer, type Sector } from './spin'
@@ -9,7 +11,8 @@ import { sectorTransition } from './sectorTransition'
 import { enableAudio, fadeMusic, playMusic, scheduleClicks, stopMusic, winSound } from './wheelAudio'
 
 export function useSpin() {
-  const { films:catalogFilms, weighted:catalogWeighted } = useFilms()
+  const catalogFilms = useFilms(state => state.films)
+  const catalogWeighted = useFilms(state => state.weighted)
   const [game,setGame] = useState<Game>()
   const weighted = game?.weighted ?? catalogWeighted
   const saving = useHistoryStatus(s => s.pending > 0)
@@ -45,7 +48,8 @@ export function useSpin() {
   const frame = useRef<number | null>(null)
   const musicTimer = useRef<number | undefined>(undefined)
   const [settled, setSettled] = useState(0)
-  const [current, setCurrent] = useState<Sector>()
+  // Only the caption and pointer need to observe crossings during a spin.
+  const [liveSector] = useState(() => createStore<Sector | undefined>(() => undefined))
   const [winner, setWinner] = useState<Sector>()
   const [confirmed, setConfirmed] = useState(false)
   const [running, setRunning] = useState(false)
@@ -73,7 +77,7 @@ export function useSpin() {
   },[catalogFilms,mode,inSession])
 
   function clearResult(angle = 0) {
-    setCurrent(undefined)
+    liveSector.setState(undefined, true)
     setWinner(undefined)
     setConfirmed(false)
     setSettled(angle)
@@ -172,7 +176,7 @@ export function useSpin() {
       if (survivor) setRemoved([...removed,winning.film])
       setWinner(survivor ? layout([survivor],weighted,settings.split,true)[0] : winning)
       setConfirmed(false)
-      setCurrent(undefined)
+      liveSector.setState(undefined, true)
       setRunning(false)
       if (draw) setDraw(recordWin(draw,winning.film))
       const round:Round = {
@@ -200,7 +204,7 @@ export function useSpin() {
     musicTimer.current = window.setTimeout(stopMusic, seconds * 1000)
     scheduleClicks(started,clicks)
     let last = underPointer(snapshot, settled)
-    setCurrent(last)
+    liveSector.setState(last, true)
     const tick = (now: number) => {
       const t = Math.max(0, now - started) / (seconds * 1000)
       if (t >= 1) return finish(result,Math.round(now-started))
@@ -209,7 +213,7 @@ export function useSpin() {
       rotate(angle)
       const sector = underPointer(snapshot, angle)
       if (sector !== last) {
-        setCurrent(sector)
+        liveSector.setState(sector, true)
         last = sector
       }
       frame.current = requestAnimationFrame(tick)
@@ -268,7 +272,7 @@ export function useSpin() {
     automatic, setAutomatic, pause, setPause, countdown: waiting ? remaining : undefined,
     canvasRef, sectors, preview, running, settled, start, winner, options, duration, split,
     confirmed, confirm: () => setConfirmed(true),
-    pointed: current ?? winner ?? underPointer(sectors, settled) }
+    liveSector, pointed: winner ?? underPointer(sectors, settled) }
 }
 
 export type Spin = ReturnType<typeof useSpin>

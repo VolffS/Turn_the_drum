@@ -1,4 +1,4 @@
-import type { Film } from './films'
+import type { Film } from './filmModel'
 import type { Game, Round } from './history'
 import { bracketFromOrder, nextMatch, recordWin } from './tournament'
 

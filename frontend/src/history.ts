@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Film } from './films'
+import type { Film } from './filmModel'
 import { storage } from './storage'
 import { checkFilms } from './storage/lists'
 import { bracketFromOrder, nextMatch, recordWin } from './tournament'

@@ -1,4 +1,4 @@
-import { distribution, type Film } from './films'
+import { distribution, type Film } from './filmModel'
 
 export const turn = Math.PI * 2
 
@@ -146,5 +146,3 @@ export function crossingTimes(sectors:Sector[], from:number, distance:number, du
   }
   return times.reverse()
 }
-
-

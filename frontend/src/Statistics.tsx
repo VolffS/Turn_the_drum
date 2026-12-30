@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Switch } from '@mantine/core'
 import { IconArrowDown, IconArrowUp, IconArrowsSort, IconChevronRight, IconTrophy } from '@tabler/icons-react'
-import { searchKey } from './films'
+import { searchKey } from './filmModel'
 import type { Mode } from './history'
 import { modes, type Result } from './results'
 import { statistics, type FilmStats } from './gameStats'

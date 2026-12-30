@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Button, Modal, NativeSelect, TextInput } from '@mantine/core'
 import { IconChartBar, IconCheck, IconChevronRight, IconHistory, IconSearch, IconTrash, IconTrophy, IconX } from '@tabler/icons-react'
 import { useAppearance } from './appearance'
-import { searchKey, type Film } from './films'
+import { searchKey, type Film } from './filmModel'
 import { storage } from './storage'
 import { completedResults, dayKey, dayLabel, duration, finalBracket, modes, type Result } from './results'
 import { stageName } from './tournament'
@@ -159,11 +159,19 @@ export default function HistoryPage() {
     return (games ?? []).filter(g=>(!list || g.listId === list) && (!mode || g.mode === mode) &&
       (!period || g.ended >= start))
   },[games,list,mode,period])
+  // Cache by title, not film ID: past games can contain earlier names.
+  const titles = useMemo(()=>{
+    const keys = new Map<string,string>()
+    if (!stats) for (const game of scoped) for (const film of game.films) {
+      if (!keys.has(film.title)) keys.set(film.title,searchKey(film.title))
+    }
+    return keys
+  },[scoped,stats])
   const filtered = useMemo(()=>{
     const key = searchKey(query)
     if (stats || !key) return scoped
-    return scoped.filter(g=>g.films.some(f=>searchKey(f.title).includes(key)))
-  },[scoped,query,stats])
+    return scoped.filter(g=>g.films.some(f=>titles.get(f.title)?.includes(key)))
+  },[scoped,query,stats,titles])
   const groups = new Map<string,Result[]>()
   for (const game of stats ? [] : filtered.slice(0,limit)) {
     const key = dayKey(game.ended)

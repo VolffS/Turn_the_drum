@@ -1,10 +1,12 @@
-import React, { useLayoutEffect } from 'react'
+import React, { useLayoutEffect, useMemo } from 'react'
 import { turn, type Sector } from './spin'
 import { useAppearance } from './appearance'
 import { faceScale } from './WheelRim'
 import s from './App.module.css'
 
 const radius = 294
+const minFont = 18
+const fitsNumber = (span: number, font: number) => span * 235 >= font * 1.35
 
 function textColor(hex: string) {
   const [r,g,b] = [1,3,5].map(i => {
@@ -84,9 +86,9 @@ export function drawFace(ctx: CanvasRenderingContext2D, sectors: Sector[], settl
     }
     const angle = (start + end)/2
     const wide = span >= 0.85
-    const font = Math.min(23, Math.max(18, 7800/size))
+    const font = Math.min(23, Math.max(minFont, 7800/size))
     const compact = !wide && span * 85 < font * 1.35
-    if (compact && span * 235 < font * 1.35) continue
+    if (compact && !fitsNumber(span, font)) continue
     const distance = compact ? 248 : 182
     ctx.save()
     if (film.id === outgoing) ctx.globalAlpha = 1-fade
@@ -111,20 +113,31 @@ export default function WheelCanvas({ sectors, canvasRef, settled, running }: {
   useLayoutEffect(() => {
     if (!running) canvasRef.current?.parentElement?.style.setProperty('--wheel-angle',settled+'rad')
   }, [canvasRef, running, settled, sectors])
+  // Rotation only affects the orientation of labels, never the sector fills.
+  const hasLabels = useMemo(() => sectors.some(s => fitsNumber(s.end - s.start, minFont)), [sectors])
+  const labelAngle = hasLabels ? settled : 0
   useLayoutEffect(() => {
     const canvas = canvasRef.current!
-    const redraw = () => draw(canvas,sectors,settled)
-    const observer = new ResizeObserver(redraw)
+    let width = 0, ratio = 0
+    const redraw = () => {
+      width = canvas.clientWidth
+      ratio = window.devicePixelRatio
+      draw(canvas,sectors,labelAngle)
+    }
+    const resize = () => {
+      if (width !== canvas.clientWidth || ratio !== window.devicePixelRatio) redraw()
+    }
+    const observer = new ResizeObserver(resize)
     observer.observe(canvas)
-    window.addEventListener('resize',redraw)
-    document.fonts.addEventListener('loadingdone',redraw)
+    window.addEventListener('resize',resize)
+    if (hasLabels) document.fonts.addEventListener('loadingdone',redraw)
     redraw()
     return () => {
       observer.disconnect()
-      window.removeEventListener('resize',redraw)
+      window.removeEventListener('resize',resize)
       document.fonts.removeEventListener('loadingdone',redraw)
     }
-  }, [sectors, canvasRef, settled])
+  }, [sectors, canvasRef, labelAngle, hasLabels])
 
   return <canvas ref={canvasRef} className={s.face} style={{pointerEvents: running ? "none" : "auto"}} role="img" aria-label={'Колесо выбора. Секторов: ' + sectors.length}
     onPointerMove={event => {

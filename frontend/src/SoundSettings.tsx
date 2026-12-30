@@ -1,9 +1,9 @@
 import { confirmRemoval } from './presets'
 import { WheelControlSwitch } from './WheelControls'
-import React, { useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { Switch } from '@mantine/core'
 import { IconPlayerPlayFilled, IconPlayerStopFilled, IconTrash, IconUpload, IconChevronRight, IconCheck, IconRestore } from '@tabler/icons-react'
-import { changeSound, previewTrack, stopPreview, useSound, useSoundWarning } from './wheelAudio'
+import { changeSound, previewTrack, stopPreview, useSound, useAudioWarning } from './wheelAudio'
 import { addTracks, selectTrack, removeTrack, useTrack, type Channel } from './audioLibrary'
 import { useAppearance } from './appearance'
 import s from './Appearance.module.css'
@@ -108,7 +108,7 @@ function Library({ channel }: { channel: Channel }) {
 
 export default function SoundSettings() {
   const muted = useSound(state => state.muted)
-  const warning = [useTrack(state => state.warning), useSoundWarning()].filter(Boolean).join(' ')
+  const warning = useAudioWarning()
   const accent = useAppearance(state => state.theme.accent)
   useEffect(() => () => stopPreview(), [])
   return <section className={s.panel}>

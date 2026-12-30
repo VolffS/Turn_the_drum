@@ -6,7 +6,8 @@ const color = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
 const text = value => typeof value === 'string' && value.trim().length > 0
 const flag = value => typeof value === 'boolean'
 const index = (value, limit) => Number.isInteger(value) && value >= -1 && value < limit
-const unique = items => new Set(items.map(item => item.id)).size === items.length
+const unique = items => items.every(item => item && text(item.id)) &&
+  new Set(items.map(item => item.id)).size === items.length
 const mediaId = value => typeof value === 'string' && /^(?:[0-9a-f]{32}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/.test(value)
 
 export const groups = ['presets','catalog','spin','sound','appearance','audio','music','mechanics','victory']
@@ -126,7 +127,7 @@ export function validate(group, value) {
     }
   } else if (group === 'catalog') {
     const { lists, schemaVersion, activeListId } = value
-    requireValid(schemaVersion === 1 && Array.isArray(lists) && lists.some(list => list.id === activeListId) && unique(lists))
+    requireValid(schemaVersion === 1 && Array.isArray(lists) && unique(lists) && lists.some(list => list.id === activeListId))
     for (const list of lists) {
       if (list.gameSettings !== undefined) validateOptions(list.gameSettings)
       requireValid(list.preset === undefined || (text(list.preset) && list.preset.length <= 60))

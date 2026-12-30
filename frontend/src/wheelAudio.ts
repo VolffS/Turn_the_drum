@@ -2,13 +2,13 @@ import { create } from 'zustand'
 import { useTrack, type Channel } from './audioLibrary'
 import { globalStyle } from './globalStyle'
 import { storage } from './storage'
-const defaults = { muted: false, volume: 65, music: 85, mechanics: 0, victory: 0, clickOffset: 0 }
-export type Levels = typeof defaults
+import { defaults, parseClickOffset, type Levels } from './soundFormat'
 
 export const useSound = create<Levels>(() => defaults)
-export const useSoundWarning = create<string>(() => '')
-export function parseClickOffset(ms:unknown) {
-  return typeof ms === 'number' && Number.isInteger(ms) && Math.abs(ms) <= 200 && ms % 5 === 0 ? ms : 0
+const useSoundWarning = create<string>(() => '')
+
+export function useAudioWarning() {
+  return [useTrack(state => state.warning), useSoundWarning()].filter(Boolean).join(' ')
 }
 
 let readable = false

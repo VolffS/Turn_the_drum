@@ -1,4 +1,4 @@
-import type { Film } from './films'
+import type { Film } from './filmModel'
 import { randomInteger } from './spin'
 
 export type Match = { pair:Film[]; winner?:Film; bye?:boolean }

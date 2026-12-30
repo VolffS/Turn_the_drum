@@ -141,7 +141,9 @@ html[data-high-contrast] .app :is(.participantRows,.rows,.controls,.bracket) {
 .app .edit {width:100%;margin-top:16px;height:42px;border-color:#323847;color:var(--blue)}
 .stage {display:flex;flex-direction:column;align-items:center;gap:20px;min-width:0;position:sticky;top:16px}
 .stage strong {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(clamp(22px,1.9vw,34px) * var(--text-scale,1));letter-spacing:-.6px}
-.disc {width:min(100%,max(350px,calc(100dvh - 200px)));position:relative;filter:drop-shadow(0 14px 20px #0004)}
+.disc {width:min(100%,max(350px,calc(100dvh - 200px)));position:relative;isolation:isolate}
+/* Keep the shadow independent of the animated wheel and effects. */
+.disc::before {content:"";position:absolute;inset:1.72%;border-radius:50%;box-shadow:0 14px 40px #0004;pointer-events:none}
 .wheelArea {display:contents}
 @media (min-width:1101px) {
   .app main:has(> .workspace) {

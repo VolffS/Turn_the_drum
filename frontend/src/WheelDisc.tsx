@@ -12,7 +12,7 @@ import s from './App.module.css'
 export type WheelState = Pick<Spin,
   'canvasRef' | 'sectors' | 'settled' | 'running' | 'winner' | 'confirmed' | 'mode' |
   'elimination' | 'preview' | 'pending' | 'finished' | 'removed' | 'automatic' | 'pause' |
-  'draw' | 'pointed' | 'films'>
+  'draw' | 'films'> & Partial<Pick<Spin, 'liveSector'>>
 
 export default function WheelDisc({ spin, center, result }: {
   spin: WheelState

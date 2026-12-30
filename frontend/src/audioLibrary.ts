@@ -3,7 +3,7 @@ import { storage } from './storage'
 import { checkAddition, MediaLimitError } from './storage/quota'
 import { create } from 'zustand'
 
-import { channels, emptyAudio, includeFile, type AudioLibrary, type Channel } from './audioFiles'
+import { channels, emptyAudio, includeFile, validate, type AudioLibrary, type Channel } from './audioFiles'
 export type { Channel } from './audioFiles'
 
 export const useTrack = create(() => ({
@@ -29,25 +29,6 @@ export async function commit(library:AudioLibrary) {
     useTrack.setState({warning:error instanceof MediaLimitError ? error.message : 'Не удалось сохранить аудиотеку.'})
     return false
   } finally { useTrack.setState({busy:false}) }
-}
-
-export async function validate(file: File) {
-  if (!/\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(file.name) || !file.size || file.size > 50 * 1024 ** 2)
-    throw new Error('Выберите поддерживаемый аудиофайл до 50 МБ.')
-  const probe = new Audio()
-  const url = URL.createObjectURL(file)
-  try {
-    await new Promise<void>((resolve,reject) => {
-      probe.oncanplay = () => resolve()
-      probe.onerror = () => reject(new Error('Не удалось воспроизвести «' + file.name + '».'))
-      probe.preload = 'auto'
-      probe.src = url
-    })
-  } finally {
-    probe.removeAttribute('src')
-    probe.load()
-    URL.revokeObjectURL(url)
-  }
 }
 
 export async function addTracks(channel: Channel, additions: File[]) {

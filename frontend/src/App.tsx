@@ -12,20 +12,45 @@ import { usePresets } from './presets'
 import BracketView from './BracketView'
 import { useWheelControls } from './WheelControls'
 import { Volume, volumeLabels } from './SoundSettings'
-import HistoryPage from './HistoryPage'
 import { stageName } from './tournament'
-import FilmList from './FilmList'
 import { ListPicker, UndoNotice } from './ListPicker'
 import { saveGame, useHistoryStatus, type Game } from './history'
-import { distribution, useFilms } from './films'
+import { distribution } from './filmModel'
+import { useFilms } from './films'
 
 import WheelDisc from './WheelDisc'
 import { useSpin, type Spin } from './useSpin'
 
-import SettingsPage, { CenterPicker, CenterPreview, icons } from './SettingsPage'
+import { CenterPicker, CenterPreview, icons } from './ImagePicker'
 import { themeStyle, useAppearance } from './appearance'
-import { changeSound, enableAudio, useSound, useSoundWarning } from './wheelAudio'
-import { useTrack } from './audioLibrary'
+import { changeSound, enableAudio, useSound, useAudioWarning } from './wheelAudio'
+
+// Load on first visit. Render as soon as the import resolves, even on a fast local server.
+function deferredPage(load: () => Promise<{ default: React.ComponentType }>) {
+  let loaded: React.ComponentType | undefined
+  return function Page() {
+    const [Component, setComponent] = React.useState(() => loaded)
+    const [failed, setFailed] = React.useState(false)
+    React.useEffect(() => {
+      if (Component) return
+      let active = true
+      load().then(module => {
+        loaded = module.default
+        if (active) setComponent(() => module.default)
+      }, () => { if (active) setFailed(true) })
+      return () => { active = false }
+    }, [Component])
+    if (Component) return <Component/>
+    if (failed) return <p role="alert">
+      Не удалось открыть раздел. <button onClick={()=>window.location.reload()}>Обновить страницу</button>
+    </p>
+    return <p role="status">Загрузка…</p>
+  }
+}
+
+const HistoryPage = deferredPage(() => import('./HistoryPage'))
+const SettingsPage = deferredPage(() => import('./SettingsPage'))
+const FilmList = deferredPage(() => import('./FilmList'))
 
 type Screen = 'films' | 'wheel' | 'history' | 'settings'
 const useUI = create(() => ({ screen:'wheel' as Screen, folded:false, quickStart:false, resume:undefined as Game | undefined }))
@@ -137,9 +162,21 @@ function Winner({ spin }: { spin: Spin }) {
 
 function Wheel({ spin }: { spin: Spin }) {
   const films = useFilms(state => state.films)
-  const first = spin.pointed?.film
+  const caption = React.useRef<HTMLElement>(null)
+  const {liveSector, running, pointed} = spin
+  React.useLayoutEffect(() => {
+    const node = caption.current!
+    function show(sector: Spin['pointed']) {
+      const title = sector?.film.title
+      node.textContent = title ?? (films.length ? "Нет активных участников" : "Добавьте участников")
+      if (title) node.title = title
+      else node.removeAttribute('title')
+    }
+    show(running ? liveSector.getState() ?? pointed : pointed)
+    if (running) return liveSector.subscribe(sector => { if (sector) show(sector) })
+  }, [liveSector, running, pointed, films])
   return <section className={s.stage}>
-    <strong title={first?.title}>{first?.title ?? (films.length ? "Нет активных участников" : "Добавьте участников")}</strong>
+    <strong ref={caption}/>
     <div className={s.wheelArea}>
       <WheelDisc spin={spin} center={<CenterPreview/>} result={<Winner spin={spin}/>}/>
     </div>
@@ -187,8 +224,9 @@ function Section({ title, icon, value, children }: React.PropsWithChildren<{
 
 function Controls({ spin }: { spin: Spin }) {
   const {center:showCenter,volume:showVolume} = useWheelControls()
-  const {muted,volume} = useSound()
-  const audioWarning = [useTrack(state => state.warning), useSoundWarning()].filter(Boolean).join(' ')
+  const muted = useSound(state => state.muted)
+  const volume = useSound(state => state.volume)
+  const audioWarning = useAudioWarning()
   const muteLabel = muted ? 'Включить звук' : 'Выключить звук'
   const { center, chances } = useAppearance(state => state.theme)
   const CenterIcon = icons[center]
@@ -383,8 +421,9 @@ export default function App() {
   const busy = useFilms(state => state.busy)
   const screen = useUI(state=>state.screen)
   React.useLayoutEffect(()=>{window.scrollTo({top:0,behavior:'instant'})},[screen])
-  const look = useAppearance()
-  return <div className={s.app} style={themeStyle(look.theme)} data-bg={look.theme.background} inert={busy || !!pending} aria-busy={busy || !!pending}>
+  const theme = useAppearance(state => state.theme)
+  const appearanceWarning = useAppearance(state => state.warning)
+  return <div className={s.app} style={themeStyle(theme)} data-bg={theme.background} inert={busy || !!pending} aria-busy={busy || !!pending}>
     {screen === 'history' ? <>
       <Navigation/>
       <main>
@@ -410,6 +449,6 @@ export default function App() {
     <UndoNotice/>
     {presetWarning && <div role="alert" className={s.notice}>{presetWarning} <button aria-label="Закрыть предупреждение" onClick={()=>useFilms.setState({presetWarning:''})}>×</button></div>}
     {historyError && <div role="alert" className={s.notice}>{historyError}</div>}
-    {look.warning && <div className={s.notice} role="alert">{look.warning}</div>}
+    {appearanceWarning && <div className={s.notice} role="alert">{appearanceWarning}</div>}
   </div>
 }

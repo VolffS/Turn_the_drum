@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import PointerArt from './PointerArt'
 import { faceScale } from './WheelRim'
 import { turn, underPointer, type Sector } from './spin'
@@ -117,24 +117,24 @@ export function WheelEffects({ spin }: { spin: WheelState }) {
 export function WheelPointer({ spin, enabled }: { spin: WheelState, enabled: boolean }) {
   const theme = useAppearance(state=>state.theme)
   const ref = useRef<SVGGElement>(null)
-  const boundary = spin.pointed?.start
-  const previous = useRef<number | undefined>(undefined)
+  const {running, liveSector} = spin
   useLayoutEffect(() => {
+    if (!enabled || !running || !liveSector) return
     const pointer = ref.current!
-    const last = previous.current
-    previous.current = enabled && spin.running ? boundary : undefined
-    if (!enabled || !spin.running) {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const unsubscribe = liveSector.subscribe((next, previous) => {
+      if (!next || !previous || next.start === previous.start || motion.matches || pointer.getAnimations().length) return
+      pointer.animate([
+        { transform: 'rotate(0deg)' },
+        { transform: 'rotate(-6deg)', offset: .28 },
+        { transform: 'rotate(0deg)' },
+      ], { duration: 135, easing: 'ease-out' })
+    })
+    return () => {
+      unsubscribe()
       pointer.getAnimations().forEach(animation => animation.cancel())
-      return
     }
-    if (last === undefined || last === boundary || pointer.getAnimations().length ||
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    pointer.animate([
-      { transform: 'rotate(0deg)' },
-      { transform: 'rotate(-6deg)', offset: .28 },
-      { transform: 'rotate(0deg)' },
-    ], { duration: 135, easing: 'ease-out' })
-  }, [enabled, spin.running, boundary])
+  }, [enabled, running, liveSector])
   return <g transform="translate(0 -308)">
     <g ref={ref} style={{transformOrigin:'0px 0px'}}>
       <PointerArt theme={theme}/>

@@ -1,6 +1,6 @@
 import { validOptions } from '../gameSettings'
 import type { FilmList } from './types'
-import type { Film } from '../films'
+import type { Film } from '../filmModel'
 import { newId } from '../id'
 
 const key = 'turn-the-drum.lists.v1'

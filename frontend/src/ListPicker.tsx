@@ -4,7 +4,8 @@ import { storage } from './storage'
 import { useAppearance } from './appearance'
 import { useTrack } from './audioLibrary'
 import { IconDownload, IconUpload, IconPalette, IconCopy, IconDots, IconPencil, IconPlus, IconTrash, IconX } from '@tabler/icons-react'
-import { changeList, searchKey, undoMs, useFilms, type ListAction } from './films'
+import { searchKey } from './filmModel'
+import { changeList, undoMs, useFilms, type ListAction } from './films'
 import s from './App.module.css'
 
 const titles = {

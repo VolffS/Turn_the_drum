@@ -3,7 +3,7 @@ import { globalStyle } from './globalStyle'
 import { storage } from './storage'
 import { checkAddition, galleryBytes, MediaLimitError } from './storage/quota'
 import { defaults, validImage, type Appearance, type Saved } from './appearanceFormat'
-export { defaults, parseAppearance, type Appearance } from './appearanceFormat'
+export { defaults, type Appearance } from './appearanceFormat'
 
 let pending = Promise.resolve()
 function resetMissingPointer(theme:Appearance, backgrounds:string[], centers:string[]) {

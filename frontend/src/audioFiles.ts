@@ -18,3 +18,24 @@ export async function includeFile(files:File[], file:File) {
   }
   return files.push(file)-1
 }
+
+export const maxAudioBytes = 50 * 1024 ** 2
+
+export async function validate(file: File) {
+  if (!/\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(file.name) || !file.size || file.size > maxAudioBytes)
+    throw new Error('Выберите поддерживаемый аудиофайл до 50 МБ.')
+  const probe = new Audio()
+  const url = URL.createObjectURL(file)
+  try {
+    await new Promise<void>((resolve,reject) => {
+      probe.oncanplay = () => resolve()
+      probe.onerror = () => reject(new Error('Не удалось воспроизвести «' + file.name + '».'))
+      probe.preload = 'auto'
+      probe.src = url
+    })
+  } finally {
+    probe.removeAttribute('src')
+    probe.load()
+    URL.revokeObjectURL(url)
+  }
+}
